@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.db*
+*.sqlite*
+*.partial
+*.tmp
+*.json
+*.csv
+*.log
+.env*
+restore-points/
