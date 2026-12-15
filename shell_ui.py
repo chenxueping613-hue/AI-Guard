@@ -61,7 +61,8 @@ class Shell:
         self.inbox=queue.Queue()
         self.pending=False
         self.hidden=False
-        self.child=subprocess.Popen([sys.executable,"-B",__file__,"--render"],stdin=subprocess.PIPE,
+        cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-B", __file__]
+        self.child=subprocess.Popen(cmd + ["--render"],stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE,text=True,encoding="ascii",
                                     creationflags=subprocess.CREATE_NO_WINDOW)
         threading.Thread(target=self.receive,daemon=True).start()
@@ -215,7 +216,10 @@ class Shell:
 
 
 if __name__=="__main__":
-    if "--render" in sys.argv:
+    if "--collect" in sys.argv:
+        from access import collect
+        print(json.dumps(collect(*json.load(sys.stdin))))
+    elif "--render" in sys.argv:
         render()
     else:
         import guard

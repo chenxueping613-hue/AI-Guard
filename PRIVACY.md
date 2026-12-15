@@ -1,0 +1,23 @@
+# Privacy · 隐私说明
+
+AI Guard samples process names, IDs, resource counters, network endpoints and file paths on this PC. It checks local installation records and known cache locations. A path, IP address or command entry can identify a person or project. Access events are partial observations.
+
+AI Guard 会抽样进程、资源计数、网络端点和文件路径，并检查本机安装记录和已知缓存位置。路径、地址和命令入口可能暴露身份或项目。访问事件覆盖有限。
+
+## Local data · 本地数据
+
+Settings, custom rules, history and alerts may persist beside the executable. Daily usage defaults to 90 days and alerts to 2,000 entries. Project protection copies eligible file contents into restore-points in plaintext, including ignored files and potentially secrets. Keep the install directory private. Exported reports and files in the Recycle Bin remain under your control.
+
+设置、自定义规则、历史和报警可能保存在程序旁。日统计默认保留 90 天，报警最多 2000 条。项目保护会明文复制符合条件的文件，包括可能含密钥的忽略文件。请限制安装目录访问权限。导出报告与回收站内容需另行管理。
+
+## Network · 网络
+
+No automatic cloud sync of monitoring data. User-initiated rule updates contact raw.githubusercontent.com. WinGet checks may contact configured package sources. WebView2 and Windows have their own network behavior. Review exports before sharing.
+
+监测数据不会自动云同步。主动更新规则会连接 raw.githubusercontent.com，WinGet 检查可能连接软件源。WebView2 和 Windows 有各自的网络行为。分享前请脱敏。
+
+## Removal · 移除
+
+Disable login startup, quit the app and uninstall. Generated data is retained. Review and back up restore points before manually removing remaining data. Never share a whole installation directory.
+
+先关闭登录启动，退出并卸载。卸载保留运行数据。手动删除前请检查并备份恢复点。请勿公开整个安装目录。

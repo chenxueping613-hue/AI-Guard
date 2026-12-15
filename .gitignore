@@ -10,3 +10,6 @@ __pycache__/
 *.log
 .env*
 restore-points/
+build/
+dist/
+*.spec
