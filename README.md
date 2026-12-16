@@ -8,6 +8,16 @@ Which AI tool is writing data? Which project files changed? AI Guard brings Wind
 
 *Installed Windows interface with simulated data. English translation is partial.*
 
+## Activity Radar · Interactive demo
+
+Built with GitHub Copilot Fusion. Follow a simulated assistant as it opens a file outside its workspace and then connects to a server. The timing alone cannot establish an upload.
+
+[![Activity Radar simulated timeline, 14 seconds](docs/activity-radar.gif)](demos/activity-radar/AI-Guard-Activity-Radar.mp4)
+
+[Download the offline demo](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/index.html) · [Download the MP4 (14s)](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/AI-Guard-Activity-Radar.mp4) · [View source](demos/activity-radar/index.html)
+
+Open the downloaded HTML in a browser and press **Play**. At the 12-second pause, select the 8s and 10s events to compare the evidence. This standalone demo uses simulated data only and runs separately from the Windows app.
+
 ## Get started
 
 1. Download the EXE and SHA256SUMS.txt from the [beta release](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.1.0-beta.1). Compare the SHA-256 value using PowerShell `Get-FileHash .\AI-Guard-0.1.0-beta.1-windows-x64.exe`. The installer is unsigned.

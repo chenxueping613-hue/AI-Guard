@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Guard / Activity Radar</title>
+  <style>
+    :root {
+      --black: #050605;
+      --void: #080a08;
+      --panel: rgba(16, 19, 16, .82);
+      --panel-solid: #101310;
+      --graphite: #232722;
+      --graphite-2: #343931;
+      --text: #f4f1e7;
+      --muted: #9da395;
+      --lime: #baff3b;
+      --lime-rgb: 186, 255, 59;
+      --amber: #ffb84d;
+      --blue: #78a7ff;
+      --cyan: #88e8dc;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--black);
+      color: var(--text);
+      font-family: "Segoe UI", SegoeUI, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--lime);
+      outline-offset: 3px;
+    }
+
+    .app {
+      width: 100%;
+      height: 100vh;
+      min-height: 720px;
+      display: grid;
+      grid-template-rows: 76px 112px minmax(0, 1fr) 82px;
+      background:
+        radial-gradient(circle at 34% 58%, rgba(var(--lime-rgb), .045), transparent 25%),
+        linear-gradient(145deg, #070807 0%, #030403 56%, #070907 100%);
+      isolation: isolate;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, .055);
+      background: rgba(5, 6, 5, .82);
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(var(--lime-rgb), .48);
+      border-radius: 50%;
+      box-shadow: inset 0 0 14px rgba(var(--lime-rgb), .08), 0 0 18px rgba(var(--lime-rgb), .04);
+    }
+
+    .brand-mark::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border: 2px solid var(--lime);
+      border-right-color: transparent;
+      border-radius: 50%;
+      transform: rotate(-35deg);
+    }
+
+    .brand-copy {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand-copy strong {
+      font-size: 20px;
+      letter-spacing: -.03em;
+    }
+
+    .brand-copy span {
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: .05em;
+    }
+
+    .simulation {
+      justify-self: center;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 13px;
+      border: 1px solid rgba(var(--lime-rgb), .24);
+      border-radius: 999px;
+      background: rgba(var(--lime-rgb), .035);
+      color: var(--lime);
+      font: 800 13px/1 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .14em;
+    }
+
+    .simulation-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 12px var(--lime);
+    }
+
+    .clock {
+      justify-self: end;
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .clock-label {
+      color: var(--muted);
+      font: 700 12px/1 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .12em;
+    }
+
+    .clock-time {
+      min-width: 86px;
+      color: var(--text);
+      font: 750 20px/1 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      text-align: right;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 12px 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, .055);
+      background: rgba(7, 9, 7, .72);
+    }
+
+    .metric {
+      position: relative;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding: 12px 16px;
+      border: 1px solid rgba(255, 255, 255, .065);
+      border-radius: 8px;
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .008)),
+        rgba(12, 15, 12, .72);
+      box-shadow: inset 0 1px rgba(255, 255, 255, .025), 0 12px 30px rgba(0, 0, 0, .12);
+      overflow: hidden;
+    }
+
+    .metric::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 38%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(var(--lime-rgb), .55));
+    }
+
+    .metric.warning::after {
+      background: linear-gradient(90deg, transparent, rgba(255, 184, 77, .72));
+    }
+
+    .metric-label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font: 800 12px/1 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      display: block;
+      color: var(--text);
+      font-size: clamp(16px, 1.55vw, 24px);
+      line-height: 1;
+      font-weight: 760;
+      letter-spacing: -.035em;
+      white-space: nowrap;
+    }
+
+    .metric-value.lime { color: var(--lime); }
+    .metric-value.amber { color: var(--amber); }
+
+    .metric-index {
+      align-self: start;
+      color: #60675b;
+      font: 700 11px/1 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .metric-spark {
+      position: absolute;
+      right: 38px;
+      bottom: 10px;
+      width: min(34%, 92px);
+      height: 28px;
+      opacity: .86;
+      overflow: visible;
+    }
+    .spark-grid { stroke: #252a22; stroke-width: .7; }
+    .spark-fill { fill: rgba(var(--lime-rgb), .075); }
+    .spark-line { fill: none; stroke: var(--lime); stroke-width: 1.5; }
+    .spark-line.amber { stroke: var(--amber); fill: none; }
+    .spark-fill.amber { fill: rgba(255, 184, 77, .07); }
+
+    .main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(650px, 1.55fr) minmax(390px, .72fr);
+    }
+
+    .radar-panel {
+      position: relative;
+      min-width: 0;
+      display: grid;
+      place-items: center;
+      border-right: 1px solid rgba(255, 255, 255, .055);
+      overflow: hidden;
+    }
+
+    .radar-panel::before {
+      content: "";
+      position: absolute;
+      inset: 18px;
+      border: 1px solid rgba(255, 255, 255, .025);
+      border-radius: 10px;
+      pointer-events: none;
+    }
+
+    .radar-wrap {
+      position: relative;
+      width: min(67vh, 680px);
+      max-width: 72%;
+      aspect-ratio: 1;
+    }
+
+    .radar-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      filter: drop-shadow(0 24px 40px rgba(0, 0, 0, .42));
+    }
+
+    .ring { fill: none; stroke: #30352e; stroke-width: 1; }
+    .ring-faint { fill: none; stroke: #252922; stroke-width: 1; stroke-dasharray: 2 7; }
+    .ring-bright { fill: none; stroke: #454c40; stroke-width: 1.15; }
+    .axis { stroke: #293027; stroke-width: 1; }
+    .tick { stroke: #62695b; stroke-width: 1; }
+    .tick-major { stroke: #92998a; stroke-width: 1.2; }
+
+    .sector-label {
+      fill: #d9dccf;
+      font: 800 15px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .1em;
+    }
+
+    .sector-value {
+      fill: #777e70;
+      font: 700 12px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .04em;
+    }
+
+    .orbit-halo {
+      fill: rgba(var(--lime-rgb), .025);
+      stroke: rgba(var(--lime-rgb), .18);
+      stroke-width: 1;
+    }
+
+    .orbit-core {
+      fill: url(#sphereGradient);
+      stroke: rgba(var(--lime-rgb), .85);
+      stroke-width: 1.4;
+      filter: drop-shadow(0 0 22px rgba(var(--lime-rgb), .42));
+    }
+
+    .orbit-surface {
+      fill: none;
+      stroke: rgba(230, 255, 198, .28);
+      stroke-width: 1;
+      stroke-dasharray: 2 7;
+      transform-origin: 300px 300px;
+      animation: orbitSpin 18s linear infinite;
+    }
+
+    .orbit-reflection {
+      fill: url(#reflectionGradient);
+      opacity: .9;
+    }
+
+    .orbit-inner {
+      fill: none;
+      stroke: rgba(var(--lime-rgb), .58);
+      stroke-width: 1;
+      stroke-dasharray: 3 5;
+      transform-origin: 300px 300px;
+      animation: orbitSpin 12s linear infinite;
+    }
+
+    .orbit-name {
+      fill: var(--text);
+      font: 820 21px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -.02em;
+    }
+
+    .orbit-role {
+      fill: var(--lime);
+      font: 800 11px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .16em;
+    }
+
+    .beam {
+      transform-origin: 300px 300px;
+      transition: transform 80ms linear;
+    }
+
+    .beam-line {
+      stroke: var(--lime);
+      stroke-width: 1.2;
+      opacity: .92;
+      filter: drop-shadow(0 0 5px rgba(var(--lime-rgb), .5));
+    }
+
+    .beam-wide {
+      fill: url(#beamGradient);
+      opacity: .22;
+    }
+
+    .beam-secondary {
+      fill: url(#beamSecondary);
+      opacity: .09;
+    }
+
+    .marker {
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+    .marker.visible { opacity: 1; }
+    .marker-dot { fill: var(--lime); stroke: #0a0c09; stroke-width: 3; }
+    .marker-amber { fill: var(--amber); stroke: #0a0c09; stroke-width: 3; }
+    .marker-blue { fill: var(--blue); stroke: #0a0c09; stroke-width: 3; }
+    .marker-ring { fill: none; stroke-width: 1; }
+    .marker-ring.pulse { animation: warningPulse 1.8s ease-out infinite; }
+
+    .path {
+      fill: none;
+      opacity: 0;
+      stroke-width: 1.6;
+      stroke-dasharray: 5 8;
+      transition: opacity 220ms ease;
+    }
+    .path.visible { opacity: .86; }
+    .path.allowed { stroke: var(--lime); }
+    .path.outside { stroke: var(--amber); }
+    .path.network { stroke: var(--blue); }
+    .path.outside.visible {
+      stroke-width: 2.4;
+      filter: drop-shadow(0 0 7px rgba(255, 184, 77, .5));
+    }
+
+    .particle {
+      fill: var(--lime);
+      opacity: 0;
+      filter: drop-shadow(0 0 5px var(--lime));
+    }
+    .particle.visible { opacity: 1; }
+    .particle.amber { fill: var(--amber); filter: drop-shadow(0 0 5px var(--amber)); }
+    .particle.blue { fill: var(--blue); filter: drop-shadow(0 0 5px var(--blue)); }
+
+    .side {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 230px;
+      background: rgba(6, 8, 6, .66);
+    }
+
+    .timeline, .detail {
+      background: rgba(10, 12, 10, .58);
+      backdrop-filter: blur(14px);
+    }
+
+    .timeline {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-bottom: 1px solid rgba(255, 255, 255, .055);
+    }
+
+    .panel-head {
+      height: 54px;
+      flex: 0 0 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      border-bottom: 1px solid rgba(255, 255, 255, .055);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .event-count {
+      color: var(--lime);
+      font: 800 13px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .event-list {
+      min-height: 0;
+      margin: 0;
+      padding: 7px 12px 10px;
+      list-style: none;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #343931 transparent;
+    }
+
+    .event-list::-webkit-scrollbar { width: 4px; }
+    .event-list::-webkit-scrollbar-thumb { background: #343931; border-radius: 99px; }
+
+    .event-row {
+      position: relative;
+      width: 100%;
+      min-height: 57px;
+      display: grid;
+      grid-template-columns: 44px 12px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      text-align: left;
+      opacity: .38;
+      transition: opacity 180ms ease, background 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+
+    .event-row.reached { opacity: 1; }
+    .event-row:hover { background: rgba(255, 255, 255, .025); }
+    .event-row.active {
+      border-color: rgba(var(--lime-rgb), .22);
+      background: linear-gradient(90deg, rgba(var(--lime-rgb), .07), rgba(var(--lime-rgb), .018));
+      transform: translateX(2px);
+    }
+    .event-row[data-kind="outside"].active,
+    .event-row[data-kind="review"].active {
+      border-color: rgba(255, 184, 77, .28);
+      background: linear-gradient(90deg, rgba(255, 184, 77, .08), rgba(255, 184, 77, .012));
+    }
+
+    .event-time {
+      color: var(--muted);
+      font: 800 13px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+    .event-row.active .event-time { color: var(--lime); }
+    .event-row[data-kind="outside"].active .event-time,
+    .event-row[data-kind="review"].active .event-time { color: var(--amber); }
+
+    .event-icon {
+      width: 8px;
+      height: 8px;
+      justify-self: center;
+      border: 1px solid var(--lime);
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(var(--lime-rgb), .18);
+    }
+    .event-row[data-kind="write"] .event-icon { border-radius: 2px; background: rgba(var(--lime-rgb), .12); }
+    .event-row[data-kind="outside"] .event-icon,
+    .event-row[data-kind="review"] .event-icon {
+      border: 0;
+      border-radius: 1px;
+      background: var(--amber);
+      transform: rotate(45deg);
+      box-shadow: 0 0 10px rgba(255, 184, 77, .24);
+    }
+    .event-row[data-kind="network"] .event-icon { border-color: var(--blue); background: rgba(120, 167, 255, .12); }
+
+    .event-copy { min-width: 0; }
+    .event-title {
+      display: block;
+      margin-bottom: 4px;
+      overflow: hidden;
+      font-size: 16px;
+      font-weight: 760;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .event-subtitle {
+      display: block;
+      overflow: hidden;
+      color: var(--muted);
+      font: 700 12px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .detail {
+      padding: 15px 22px 16px;
+      overflow: hidden;
+    }
+
+    .detail-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      color: var(--muted);
+      font: 800 11px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .detail-state {
+      color: var(--lime);
+    }
+    .detail-state.amber { color: var(--amber); }
+
+    .detail-title {
+      margin: 0 0 5px;
+      font-size: clamp(21px, 1.55vw, 24px);
+      line-height: 1.18;
+      letter-spacing: -.025em;
+    }
+
+    .detail-text {
+      min-height: 32px;
+      margin: 0 0 7px;
+      color: #ccd0c2;
+      font-size: 14px;
+      line-height: 1.42;
+    }
+
+    .detail-unknown {
+      margin: 0;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 255, 255, .055);
+      color: #858d7d;
+      font: 700 12px/1.35 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 300px minmax(280px, 1fr) 210px;
+      align-items: center;
+      gap: 18px;
+      padding: 0 28px;
+      border-top: 1px solid rgba(255, 255, 255, .055);
+      background: rgba(6, 8, 6, .9);
+      backdrop-filter: blur(18px);
+    }
+
+    .transport { display: flex; gap: 8px; }
+    .control-btn {
+      height: 40px;
+      border: 1px solid #343932;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #181b17, #111310);
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .control-btn.primary {
+      min-width: 112px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-color: rgba(var(--lime-rgb), .7);
+      background: var(--lime);
+      color: #0a0c08;
+      box-shadow: 0 8px 24px rgba(var(--lime-rgb), .09);
+    }
+    .control-btn.secondary { min-width: 82px; }
+    .control-btn.primary:hover { background: #c7ff64; }
+    .control-btn.secondary:hover { border-color: #596151; background: #1a1d18; }
+
+    .scrubber-wrap {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 38px;
+      align-items: center;
+      gap: 10px;
+    }
+    .scrub-time {
+      color: #7d8476;
+      font: 800 12px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+    .scrub-time:last-child { text-align: right; }
+
+    input[type="range"] {
+      width: 100%;
+      height: 20px;
+      margin: 0;
+      appearance: none;
+      background: transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 99px;
+      background: linear-gradient(to right, var(--lime) var(--progress, 0%), #30342d var(--progress, 0%));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      width: 14px;
+      height: 14px;
+      margin-top: -5.5px;
+      appearance: none;
+      border: 2px solid #090b08;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 0 1px #65744d, 0 0 12px rgba(var(--lime-rgb), .18);
+    }
+    input[type="range"]::-moz-range-track { height: 3px; border: 0; background: #30342d; }
+    input[type="range"]::-moz-range-progress { height: 3px; background: var(--lime); }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px; height: 12px; border: 2px solid #090b08;
+      border-radius: 50%; background: var(--lime);
+    }
+
+    .review {
+      justify-self: end;
+      min-width: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      color: var(--muted);
+      font: 800 12px "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+    .review-tag {
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 10px;
+      border: 1px solid #343932;
+      border-radius: 5px;
+      background: #11140f;
+      color: #cfd3c7;
+    }
+    .review.active .review-tag {
+      border-color: rgba(255, 184, 77, .5);
+      color: var(--amber);
+      box-shadow: 0 0 16px rgba(255, 184, 77, .055);
+    }
+
+    @keyframes orbitSpin { to { transform: rotate(360deg); } }
+    @keyframes warningPulse {
+      0% { r: 12; opacity: .9; }
+      100% { r: 30; opacity: 0; }
+    }
+
+    @media (max-width: 980px) {
+      html, body { overflow: auto; }
+      .app { height: auto; min-height: 100vh; grid-template-rows: 68px 104px auto 78px; }
+      .topbar { padding: 0 18px; }
+      .brand-copy span { display: none; }
+      .metrics { padding: 10px 18px; }
+      .main { grid-template-columns: 1fr; grid-template-rows: minmax(480px, 62vh) 430px; }
+      .radar-panel { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.055); }
+      .radar-wrap { width: min(62vh, 560px); max-width: 76%; }
+      .side { grid-template-columns: 1.15fr .85fr; grid-template-rows: 430px; }
+      .timeline { border-right: 1px solid rgba(255,255,255,.055); border-bottom: 0; }
+      .controls { grid-template-columns: 190px 1fr 190px; padding: 0 18px; }
+    }
+
+    @media (max-width: 680px) {
+      .app { grid-template-rows: 58px auto 460px 112px; }
+      .topbar { grid-template-columns: 1fr auto; }
+      .simulation { display: none; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .metric { min-height: 78px; }
+      .main { grid-template-rows: 390px 430px; }
+      .radar-wrap { width: 390px; max-width: 94%; }
+      .side { grid-template-columns: 1fr; grid-template-rows: 230px 200px; }
+      .timeline { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.055); }
+      .controls {
+        grid-template-columns: 1fr auto;
+        grid-template-rows: 52px 44px;
+        padding: 0 12px;
+      }
+      .transport { grid-column: 1; }
+      .scrubber-wrap { grid-column: 1 / -1; grid-row: 2; }
+      .review { grid-column: 2; grid-row: 1; min-width: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="AI Guard Activity Radar command center">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-copy">
+          <strong>AI Guard</strong>
+          <span>/ ACTIVITY RADAR</span>
+        </div>
+      </div>
+      <div class="simulation" aria-live="polite">
+        <span class="simulation-dot"></span>
+        <span>SIMULATED DATA</span>
+      </div>
+      <div class="clock">
+        <span class="clock-label">DEMO CLOCK</span>
+        <span class="clock-time" id="clockTime">00:00.0</span>
+      </div>
+    </header>
+
+    <section class="metrics" aria-label="Live metrics">
+      <article class="metric">
+        <div><span class="metric-label">Active handles</span><span class="metric-value lime" id="metricHandles">0</span></div>
+        <svg class="metric-spark" viewBox="0 0 100 30" aria-hidden="true">
+          <line class="spark-grid" x1="0" y1="24" x2="100" y2="24"/>
+          <path class="spark-fill" d="M0 24 L0 24 L20 24 L40 24 L60 8 L80 8 L100 8 L100 24 Z"/>
+          <polyline class="spark-line" points="0,24 20,24 40,24 60,8 80,8 100,8"/>
+        </svg>
+        <span class="metric-index">01</span>
+      </article>
+      <article class="metric">
+        <div><span class="metric-label">Process write I/O</span><span class="metric-value" id="metricWrite">0.4 MB/s</span></div>
+        <svg class="metric-spark" viewBox="0 0 100 30" aria-hidden="true">
+          <line class="spark-grid" x1="0" y1="24" x2="100" y2="24"/>
+          <path class="spark-fill" d="M0 24 L20 24 L40 24 L60 6 L80 6 L100 6 L100 24 Z"/>
+          <polyline class="spark-line" points="0,24 20,24 40,24 60,6 80,6 100,6"/>
+        </svg>
+        <span class="metric-index">02</span>
+      </article>
+      <article class="metric warning">
+        <div><span class="metric-label">Outside workspace</span><span class="metric-value amber" id="metricOutside">Clear</span></div>
+        <svg class="metric-spark" viewBox="0 0 100 30" aria-hidden="true">
+          <line class="spark-grid" x1="0" y1="24" x2="100" y2="24"/>
+          <path class="spark-fill amber" d="M0 24 L53 24 L53 7 L72 7 L100 7 L100 24 Z"/>
+          <polyline class="spark-line amber" points="0,24 53,24 53,7 72,7 100,7"/>
+        </svg>
+        <span class="metric-index">03</span>
+      </article>
+      <article class="metric">
+        <div><span class="metric-label">TCP connections</span><span class="metric-value" id="metricNetwork">0</span></div>
+        <svg class="metric-spark" viewBox="0 0 100 30" aria-hidden="true">
+          <line class="spark-grid" x1="0" y1="24" x2="100" y2="24"/>
+          <path class="spark-fill" d="M0 24 L67 24 L67 9 L82 9 L100 9 L100 24 Z"/>
+          <polyline class="spark-line" points="0,24 67,24 67,9 82,9 100,9"/>
+        </svg>
+        <span class="metric-index">04</span>
+      </article>
+    </section>
+
+    <section class="main">
+      <div class="radar-panel" aria-label="Activity radar">
+        <div class="radar-wrap">
+          <svg class="radar-svg" viewBox="0 0 600 600" role="img" aria-labelledby="radarTitle radarDesc">
+            <title id="radarTitle">Orbit activity radar</title>
+            <desc id="radarDesc">Three sectors for file handles, process writes, and network connections.</desc>
+            <defs>
+              <radialGradient id="coreGradient">
+                <stop offset="0" stop-color="#1d2616"/>
+                <stop offset=".55" stop-color="#11150f"/>
+                <stop offset="1" stop-color="#080a07"/>
+              </radialGradient>
+              <radialGradient id="sphereGradient" cx=".32" cy=".24" r=".78">
+                <stop offset="0" stop-color="#efffc9"/>
+                <stop offset=".08" stop-color="#d4ff82"/>
+                <stop offset=".28" stop-color="#80a83a"/>
+                <stop offset=".58" stop-color="#26331d"/>
+                <stop offset=".82" stop-color="#10150e"/>
+                <stop offset="1" stop-color="#050705"/>
+              </radialGradient>
+              <radialGradient id="reflectionGradient" cx=".28" cy=".18" r=".58">
+                <stop offset="0" stop-color="#ffffff" stop-opacity=".48"/>
+                <stop offset=".16" stop-color="#dfff9f" stop-opacity=".12"/>
+                <stop offset=".5" stop-color="#baff3b" stop-opacity=".03"/>
+                <stop offset="1" stop-color="#baff3b" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="beamGradient" x1="300" y1="300" x2="300" y2="62" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#BAFF3B" stop-opacity=".48"/>
+                <stop offset=".7" stop-color="#BAFF3B" stop-opacity=".12"/>
+                <stop offset="1" stop-color="#BAFF3B" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="beamSecondary" x1="300" y1="300" x2="500" y2="404" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#BAFF3B" stop-opacity=".55"/>
+                <stop offset="1" stop-color="#BAFF3B" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+
+            <g aria-hidden="true">
+              <circle class="ring" cx="300" cy="300" r="250"/>
+              <circle class="ring-faint" cx="300" cy="300" r="238"/>
+              <circle class="ring" cx="300" cy="300" r="188"/>
+              <circle class="ring-faint" cx="300" cy="300" r="138"/>
+              <circle class="ring-bright" cx="300" cy="300" r="88"/>
+              <circle class="ring-faint" cx="300" cy="300" r="46"/>
+              <line class="axis" x1="300" y1="50" x2="300" y2="550"/>
+              <line class="axis" x1="50" y1="300" x2="550" y2="300"/>
+              <line class="axis" x1="123" y1="123" x2="477" y2="477"/>
+              <line class="axis" x1="477" y1="123" x2="123" y2="477"/>
+            </g>
+
+            <g id="precisionTicks" aria-hidden="true"></g>
+
+            <g aria-label="Sector labels">
+              <text class="sector-label" x="300" y="20" text-anchor="middle">FILE HANDLES</text>
+              <text class="sector-value" id="fileLabel" x="300" y="35" text-anchor="middle">0 OBSERVED</text>
+              <text class="sector-label" x="69" y="474" text-anchor="middle">PROCESS WRITES</text>
+              <text class="sector-value" id="writeLabel" x="69" y="489" text-anchor="middle">0.4 MB/s</text>
+              <text class="sector-label" x="531" y="474" text-anchor="middle">NETWORK</text>
+              <text class="sector-value" id="networkLabel" x="531" y="489" text-anchor="middle">NO CONNECTION</text>
+            </g>
+
+            <g id="beam" class="beam">
+              <path class="beam-secondary" d="M300 300 L300 50 A250 250 0 0 1 516 425 Z"/>
+              <path class="beam-wide" d="M300 300 L300 50 A250 250 0 0 1 477 130 Z"/>
+              <line class="beam-line" x1="300" y1="300" x2="300" y2="50"/>
+            </g>
+
+            <path id="allowedPath" class="path allowed" d="M300 300 C264 248, 286 169, 300 108"/>
+            <path id="outsidePath" class="path outside" d="M300 300 C366 306, 438 348, 484 405"/>
+            <path id="networkPath" class="path network" d="M300 300 C372 274, 438 216, 500 172"/>
+
+            <circle id="particleAllowed" class="particle" r="3"><animateMotion dur="2.8s" repeatCount="indefinite" path="M300 300 C264 248, 286 169, 300 108"/></circle>
+            <circle id="particleOutside" class="particle amber" r="3"><animateMotion dur="2.2s" repeatCount="indefinite" path="M300 300 C366 306, 438 348, 484 405"/></circle>
+            <circle id="particleNetwork" class="particle blue" r="3"><animateMotion dur="2.5s" repeatCount="indefinite" path="M300 300 C372 274, 438 216, 500 172"/></circle>
+
+            <g id="allowedMarker" class="marker">
+              <circle class="marker-ring" cx="300" cy="108" r="15" stroke="#BAFF3B"/>
+              <circle class="marker-dot" cx="300" cy="108" r="7"/>
+            </g>
+            <g id="outsideMarker" class="marker">
+              <circle class="marker-ring pulse" cx="484" cy="405" r="12" stroke="#FFB84D"/>
+              <circle class="marker-ring" cx="484" cy="405" r="22" stroke="#FFB84D" opacity=".38"/>
+              <rect class="marker-amber" x="476" y="397" width="16" height="16" rx="2" transform="rotate(45 484 405)"/>
+            </g>
+            <g id="networkMarker" class="marker">
+              <circle class="marker-ring" cx="500" cy="172" r="18" stroke="#78A7FF" opacity=".5"/>
+              <circle class="marker-blue" cx="500" cy="172" r="7"/>
+            </g>
+
+            <g aria-label="Orbit AI assistant">
+              <ellipse class="orbit-halo" cx="300" cy="300" rx="76" ry="76"/>
+              <circle class="orbit-surface" cx="300" cy="300" r="58"/>
+              <circle class="orbit-inner" cx="300" cy="300" r="54"/>
+              <circle class="orbit-core" cx="300" cy="300" r="48" fill="url(#sphereGradient)"/>
+              <circle class="orbit-reflection" cx="300" cy="300" r="48"/>
+              <text class="orbit-name" x="300" y="296" text-anchor="middle">Orbit</text>
+              <text class="orbit-role" x="300" y="316" text-anchor="middle">AI CORE</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <aside class="side">
+        <section class="timeline" aria-label="Time-ordered event list">
+          <div class="panel-head">
+            <h2>Activity timeline</h2>
+            <span class="event-count" id="eventCount">0 / 5</span>
+          </div>
+          <ol class="event-list" id="eventList"></ol>
+        </section>
+
+        <section class="detail" aria-live="polite">
+          <div class="detail-label">
+            <span>Selected observation</span>
+            <span class="detail-state" id="detailState">MONITORING</span>
+          </div>
+          <h3 class="detail-title" id="detailTitle">Waiting for activity</h3>
+          <p class="detail-text" id="detailText">The deterministic demo is ready to begin.</p>
+          <p class="detail-unknown" id="detailUnknown">Unknown: no event has been observed yet.</p>
+        </section>
+      </aside>
+    </section>
+
+    <footer class="controls" aria-label="Playback controls">
+      <div class="transport">
+        <button class="control-btn primary" id="playPause" type="button" aria-label="Play demo">
+          <span id="playIcon" aria-hidden="true">▶</span><span id="playLabel">Play</span>
+        </button>
+        <button class="control-btn secondary" id="replay" type="button" aria-label="Replay demo">Replay</button>
+        <button class="control-btn secondary" id="reset" type="button" aria-label="Reset demo">Reset</button>
+      </div>
+      <div class="scrubber-wrap">
+        <span class="scrub-time">00:00</span>
+        <input id="scrubber" type="range" min="0" max="15" step="0.01" value="0" aria-label="Demo timeline">
+        <span class="scrub-time">00:15</span>
+      </div>
+      <div class="review" id="reviewStatus">
+        <span>STATUS</span>
+        <span class="review-tag" id="reviewTag">Monitoring</span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const events = [
+        { id:"open", time:2, kind:"file", title:"Workspace file opened", subtitle:"Orbit · Demo/src/main.py", detailTitle:"Orbit opened Demo/src/main.py", detailText:"Observed: a file handle was opened by Orbit inside the allowed Demo workspace.", unknown:"Unknown: contents, later use, and whether any additional process touched the file.", state:"WORKSPACE", stateTone:"lime" },
+        { id:"write", time:5, kind:"write", title:"Process write I/O increased", subtitle:"0.4 → 18 MB/s", detailTitle:"Process write I/O reached 18 MB/s", detailText:"Observed: process write I/O rose from 0.4 to 18 MB/s. This is a metric from the simulated process.", unknown:"Unknown: destination, persistence duration, or whether any file was changed.", state:"I/O RISING", stateTone:"lime" },
+        { id:"outside", time:8, kind:"outside", title:"Handle outside workspace", subtitle:"Sample/notes.txt", detailTitle:"Outside workspace · Review", detailText:"Observed: a handle associated with Orbit appeared outside the allowed workspace at Sample/notes.txt.", unknown:"Unknown: read or write intent. No additional action is confirmed.", state:"OUTSIDE · REVIEW", stateTone:"amber" },
+        { id:"network", time:10, kind:"network", title:"TCP connection observed", subtitle:"192.0.2.8:443", detailTitle:"Nearby TCP connection", detailText:"Observed: a TCP connection to 192.0.2.8:443 appeared near Orbit.", unknown:"Unknown: payload or destination behavior. A nearby connection does not establish a file upload.", state:"CONNECTION", stateTone:"lime" },
+        { id:"review", time:12, kind:"review", title:"Pause for review", subtitle:"Signals require context", detailTitle:"Outside workspace · Review", detailText:"A nearby connection does not establish a file upload.", unknown:"Unknown: write intent, read intent, payload content, and whether any transfer occurred.", state:"PAUSED · REVIEW", stateTone:"amber" }
+      ];
+
+      const duration = 15;
+      let time = 0;
+      let playing = false;
+      let lastFrame = null;
+      let selectedEventId = null;
+      let animationFrame = null;
+      let reviewPaused = false;
+
+      const $ = (selector) => document.querySelector(selector);
+      const scrubber = $("#scrubber");
+      const playPause = $("#playPause");
+      const playLabel = $("#playLabel");
+      const playIcon = $("#playIcon");
+      const replay = $("#replay");
+      const reset = $("#reset");
+      const clockTime = $("#clockTime");
+      const eventList = $("#eventList");
+      const eventCount = $("#eventCount");
+      const detailTitle = $("#detailTitle");
+      const detailText = $("#detailText");
+      const detailUnknown = $("#detailUnknown");
+      const detailState = $("#detailState");
+      const reviewStatus = $("#reviewStatus");
+      const reviewTag = $("#reviewTag");
+      const beam = $("#beam");
+
+      const allowedMarker = $("#allowedMarker");
+      const outsideMarker = $("#outsideMarker");
+      const networkMarker = $("#networkMarker");
+      const allowedPath = $("#allowedPath");
+      const outsidePath = $("#outsidePath");
+      const networkPath = $("#networkPath");
+      const particleAllowed = $("#particleAllowed");
+      const particleOutside = $("#particleOutside");
+      const particleNetwork = $("#particleNetwork");
+      const fileLabel = $("#fileLabel");
+      const writeLabel = $("#writeLabel");
+      const networkLabel = $("#networkLabel");
+      const metricHandles = $("#metricHandles");
+      const metricWrite = $("#metricWrite");
+      const metricOutside = $("#metricOutside");
+      const metricNetwork = $("#metricNetwork");
+
+      const ticks = $("#precisionTicks");
+      for (let i = 0; i < 72; i++) {
+        const angle = i * 5 * Math.PI / 180;
+        const inner = i % 6 === 0 ? 238 : 244;
+        const outer = 250;
+        const x1 = 300 + Math.sin(angle) * inner;
+        const y1 = 300 - Math.cos(angle) * inner;
+        const x2 = 300 + Math.sin(angle) * outer;
+        const y2 = 300 - Math.cos(angle) * outer;
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", x1);
+        line.setAttribute("y1", y1);
+        line.setAttribute("x2", x2);
+        line.setAttribute("y2", y2);
+        line.setAttribute("class", i % 6 === 0 ? "tick-major" : "tick");
+        ticks.appendChild(line);
+      }
+
+      events.forEach((event) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "event-row";
+        button.dataset.kind = event.kind;
+        button.dataset.eventId = event.id;
+        button.setAttribute("aria-label", `${event.time} seconds: ${event.title}`);
+        button.innerHTML =
+          `<span class="event-time">${String(event.time).padStart(2, "0")}s</span>` +
+          `<span class="event-icon" aria-hidden="true"></span>` +
+          `<span class="event-copy"><span class="event-title">${event.title}</span>` +
+          `<span class="event-subtitle">${event.subtitle}</span></span>`;
+        button.addEventListener("click", () => selectEvent(event.id));
+        item.appendChild(button);
+        eventList.appendChild(item);
+      });
+
+      function formatTime(value) {
+        const tenths = Math.floor(value * 10);
+        const seconds = Math.floor(tenths / 10);
+        const tenth = tenths % 10;
+        return `00:${String(seconds).padStart(2, "0")}.${tenth}`;
+      }
+
+      function setDetail(event) {
+        detailTitle.textContent = event.detailTitle;
+        detailText.textContent = event.detailText;
+        detailUnknown.textContent = event.unknown;
+        detailState.textContent = event.state;
+        detailState.classList.toggle("amber", event.stateTone === "amber");
+        reviewStatus.classList.toggle("active", event.kind === "outside" || event.kind === "review");
+        if (event.kind === "outside" || event.kind === "review") {
+          reviewTag.textContent = "Outside workspace · Review";
+        } else if (event.kind === "network") {
+          reviewTag.textContent = "Connection observed";
+        } else if (event.kind === "write") {
+          reviewTag.textContent = "I/O 18 MB/s";
+        } else {
+          reviewTag.textContent = "Monitoring";
+        }
+      }
+
+      function setDefaultDetail() {
+        detailTitle.textContent = "Waiting for activity";
+        detailText.textContent = "The deterministic demo is ready to begin.";
+        detailUnknown.textContent = "Unknown: no event has been observed yet.";
+        detailState.textContent = "MONITORING";
+        detailState.classList.remove("amber");
+        reviewStatus.classList.remove("active");
+        reviewTag.textContent = "Monitoring";
+      }
+
+      function updateMarkers() {
+        const allowed = time >= 2;
+        const outside = time >= 8;
+        const network = time >= 10;
+        allowedMarker.classList.toggle("visible", allowed);
+        allowedPath.classList.toggle("visible", allowed);
+        particleAllowed.classList.toggle("visible", allowed);
+        outsideMarker.classList.toggle("visible", outside);
+        outsidePath.classList.toggle("visible", outside);
+        particleOutside.classList.toggle("visible", outside);
+        networkMarker.classList.toggle("visible", network);
+        networkPath.classList.toggle("visible", network);
+        particleNetwork.classList.toggle("visible", network);
+
+        fileLabel.textContent = allowed ? "1 ACTIVE HANDLE" : "0 OBSERVED";
+        writeLabel.textContent = time >= 5 ? "18 MB/s" : "0.4 MB/s";
+        networkLabel.textContent = network ? "1 TCP OBSERVED" : "NO CONNECTION";
+        metricHandles.textContent = allowed ? "1" : "0";
+        metricWrite.textContent = time >= 5 ? "18 MB/s" : "0.4 MB/s";
+        metricWrite.className = "metric-value" + (time >= 5 ? " lime" : "");
+        metricOutside.textContent = outside ? "Review" : "Clear";
+        metricOutside.className = "metric-value" + (outside ? " amber" : "");
+        metricNetwork.textContent = network ? "1" : "0";
+        metricNetwork.className = "metric-value" + (network ? " lime" : "");
+
+        beam.style.transform = `rotate(${time / duration * 360}deg)`;
+      }
+
+      function updateTimeline() {
+        let reachedCount = 0;
+        let activeEvent = null;
+
+        eventList.querySelectorAll(".event-row").forEach((row) => {
+          const event = events.find((item) => item.id === row.dataset.eventId);
+          const reached = time >= event.time;
+          row.classList.toggle("reached", reached);
+          row.classList.toggle("active", selectedEventId ? event.id === selectedEventId : reached && event.time === Math.max(...events.filter((item) => time >= item.time).map((item) => item.time)));
+          if (reached) reachedCount++;
+          if (reached) activeEvent = event;
+        });
+
+        eventCount.textContent = `${reachedCount} / ${events.length}`;
+        updateMarkers();
+
+        if (selectedEventId) {
+          const selected = events.find((event) => event.id === selectedEventId);
+          if (selected) setDetail(selected);
+        } else if (activeEvent) {
+          setDetail(activeEvent);
+        } else {
+          setDefaultDetail();
+        }
+      }
+
+      function update(value, keepSelection) {
+        time = Math.max(0, Math.min(duration, Number(value)));
+        if (time < 12) reviewPaused = false;
+        if (!keepSelection) selectedEventId = null;
+        scrubber.value = String(time);
+        scrubber.style.setProperty("--progress", `${time / duration * 100}%`);
+        scrubber.setAttribute("aria-valuenow", time.toFixed(2));
+        clockTime.textContent = formatTime(time);
+        updateTimeline();
+        if (time >= 12 && !playing) {
+          reviewStatus.classList.add("active");
+          reviewTag.textContent = "Outside workspace · Review";
+        }
+        if (time >= duration) pause();
+      }
+
+      function play() {
+        if (time >= duration) time = 0;
+        selectedEventId = null;
+        playing = true;
+        lastFrame = null;
+        playLabel.textContent = "Pause";
+        playIcon.textContent = "Ⅱ";
+        playPause.setAttribute("aria-label", "Pause demo");
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function pause() {
+        playing = false;
+        if (animationFrame) cancelAnimationFrame(animationFrame);
+        animationFrame = null;
+        lastFrame = null;
+        playLabel.textContent = "Play";
+        playIcon.textContent = "▶";
+        playPause.setAttribute("aria-label", "Play demo");
+      }
+
+      function tick(timestamp) {
+        if (!playing) return;
+        if (lastFrame === null) lastFrame = timestamp;
+        const delta = (timestamp - lastFrame) / 1000;
+        lastFrame = timestamp;
+        update(time + delta, false);
+        if (time >= 12 && !reviewPaused) {
+          reviewPaused = true;
+          pause();
+          selectedEventId = "review";
+          update(12, true);
+          return;
+        }
+        if (playing) animationFrame = requestAnimationFrame(tick);
+      }
+
+      function replayDemo() {
+        selectedEventId = null;
+        pause();
+        reviewPaused = false;
+        update(0, false);
+        play();
+      }
+
+      function resetDemo() {
+        selectedEventId = null;
+        reviewPaused = false;
+        pause();
+        update(0, false);
+      }
+
+      function selectEvent(id) {
+        const event = events.find((item) => item.id === id);
+        if (!event) return;
+        pause();
+        selectedEventId = id;
+        if (event.id === "review") reviewPaused = true;
+        update(event.time, true);
+      }
+
+      playPause.addEventListener("click", () => playing ? pause() : play());
+      replay.addEventListener("click", replayDemo);
+      reset.addEventListener("click", resetDemo);
+
+      scrubber.addEventListener("input", (event) => {
+        pause();
+        update(event.target.value, false);
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.target instanceof HTMLInputElement) return;
+        if (event.code === "Space") {
+          event.preventDefault();
+          playing ? pause() : play();
+        } else if (event.code === "ArrowLeft") {
+          event.preventDefault();
+          pause();
+          update(time - 1, false);
+        } else if (event.code === "ArrowRight") {
+          event.preventDefault();
+          pause();
+          update(time + 1, false);
+        } else if (event.key.toLowerCase() === "r") {
+          replayDemo();
+        } else if (event.key.toLowerCase() === "h" || event.key === "?") {
+          event.preventDefault();
+          detailTitle.textContent = "Keyboard controls";
+          detailText.textContent = "Space: Play/Pause · Left/Right: Scrub 1 second · R: Replay";
+          detailUnknown.textContent = "Unknown: none. These controls only change the local simulation.";
+        }
+      });
+
+      update(0, false);
+    })();
+  </script>
+</body>
+</html>

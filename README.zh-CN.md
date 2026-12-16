@@ -6,6 +6,16 @@ Windows 桌面端 AI 工具监测程序。可查看工具及子进程、磁盘�
 
 ![安装版监测总览，使用模拟数据](docs/zh.png)
 
+## AI 行为雷达 · 交互演示
+
+使用 GitHub Copilot Fusion 制作。模拟助手先在工作区外打开文件，随后建立网络连接。仅凭两次事件的时间关系，无法判断文件是否上传。
+
+[![AI 行为雷达模拟时间线，14 秒](docs/activity-radar.gif)](demos/activity-radar/AI-Guard-Activity-Radar.mp4)
+
+[下载离线演示](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/index.html) · [下载视频（MP4，14 秒）](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/AI-Guard-Activity-Radar.mp4) · [查看源码](demos/activity-radar/index.html)
+
+用浏览器打开下载的 HTML，点击 **Play**。第 12 秒自动暂停后，分别点击第 8 秒和第 10 秒的事件，对比两条记录。演示独立于 Windows 桌面版运行，只使用模拟数据。
+
 ## 下载安装
 
 从 [Windows x64 测试版](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.1.0-beta.1) 下载 EXE 和 SHA256SUMS.txt。安装包未签名，请使用 PowerShell 的 Get-FileHash 核对 SHA256。需要 WebView2。安装到当前用户私有、可写目录，从开始菜单启动。卸载保留运行数据。
