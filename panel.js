@@ -2,6 +2,7 @@ const $ = id=>document.getElementById(id);
 const escapeText = value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const groups=[
  ['总览','监测总览','Overview','e80f',['总览']],
+ ['活动雷达','活动雷达','Activity Radar','e898',['活动雷达']],
  ['工具中心','工具中心','Applications','e71d',['工具中心','进程树','软件版本']],
  ['资源排行','资源监控','Performance','e9d9',['资源排行','进程 I/O','硬盘健康','资源历史','历史统计','用量报告','用量趋势']],
  ['网络连接','网络活动','Network','e774',['网络连接','连接流量','流量核算']],
@@ -189,17 +190,19 @@ function drawRows(){
 window.refresh=payload=>{
  data=payload;
  en=data.en;
- const changed=current!==data.page;
+ const changed=current!==data.page || (current==='活动雷达' && radarView.english!==en);
  if(changed){
    current=data.page;order=-1;lastPoints='';lastArt='';
    const group=groups.find(row=>row[4].includes(current));
-   const link=row=>navBtn(row[0],icon(row[3])+row[en?2:1],row===group?'active':'');
-   document.querySelector('nav').innerHTML=groups.slice(0,-1).map((row,i)=>(i===0?'<div class="group">'+lang('工作台','WORKSPACE')+'</div>':i===4?'<div class="group">'+lang('安全管理','SECURITY')+'</div>':'')+link(row)).join('');
+   const link=row=>navBtn(row[0],(row[0]==='活动雷达'?'<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="4"/><path d="M10 10L17 3"/></svg>':icon(row[3]))+row[en?2:1],row===group?'active':'');
+   document.querySelector('nav').innerHTML=groups.slice(0,-1).map((row,i)=>(i===0?'<div class="group">'+lang('工作台','WORKSPACE')+'</div>':i===5?'<div class="group">'+lang('安全管理','SECURITY')+'</div>':'')+link(row)).join('');
    $('foot').innerHTML=link(groups.at(-1));
    $('title').innerHTML='<h1>'+group[en?2:1]+'</h1><div class="line"><span id="live" class="live"></span><span class="clock"></span><button data-page="报警记录" aria-label="Alerts">'+icon('ea8f')+'</button></div>';
    $('sub').innerHTML=group[4].length>1?group[4].map(p=>navBtn(p,en?translations[p]:p,p===current?'chosen':'')).join(''):'';
    $('home').style.display=current==='总览'?'grid':'none';
-   $('details').hidden=current==='总览';
+   $('details').hidden=current==='总览'||current==='活动雷达';
+   $('radar').hidden=current!=='活动雷达';
+   if(current!=='活动雷达')radarView.leave();
    document.querySelector('main').scrollTop=0;
  }
  const stamp=data.history.at(-1)?.[0];
@@ -207,7 +210,8 @@ window.refresh=payload=>{
  $('live').innerHTML='<span class="dot"></span>'+(live?lang('采集中','Live'):lang('等待采样','Waiting'));
  $('live').style.color=live?'var(--green)':'#ffc16e';
  document.querySelector('.clock').textContent=stamp?timeOnly(stamp):'—';
- if(current==='总览')overview();else details(changed);
+ if(current==='活动雷达')radarView.update(data.radar,changed);
+ else if(current==='总览')overview();else details(changed);
 }
 document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-page],[data-action],[data-sort]');

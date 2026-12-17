@@ -12,8 +12,8 @@ def render():
     import webview
     folder = Path(__file__).resolve().parent
     html = (folder/"panel.html").read_text(encoding="utf8")
-    html = html.replace("/*STYLE*/",(folder/"panel.css").read_text(encoding="utf8"))
-    html = html.replace("/*CODE*/",(folder/"panel.js").read_text(encoding="utf8"))
+    html = html.replace("/*STYLE*/",(folder/"panel.css").read_text(encoding="utf8") + (folder/"radar.css").read_text(encoding="utf8"))
+    html = html.replace("/*CODE*/",(folder/"panel.js").read_text(encoding="utf8") + (folder/"radar.js").read_text(encoding="utf8"))
 
     from base64 import b64encode
     assets = folder/"assets"
@@ -96,7 +96,7 @@ class Shell:
 
     def act(self,action,arg):
         g=self.g
-        if action=="page" and (arg in g.desktop.pages or arg in self.extras):
+        if action=="page" and (arg in g.desktop.pages or arg in self.extras or arg=="活动雷达"):
             if self.page!=arg:
                 self.ops.selection=None
                 self.ops.notice=""
@@ -163,6 +163,8 @@ class Shell:
                   timeline=list(g.timeline.records)[:6],discovered=len(g.manager.view.get_children()),
                   alerts=len(g.events.get_children()),status=g.state.get(),audit=g.access.summary,
                   started=self.started,en=g.desktop.en,paused=len(g.paused),diskRead=getattr(g.resources,"disk_read",None))
+        if self.page=="活动雷达":
+            data["radar"] = list(g.radar.history)
         if self.page in self.extras:
             data.update(self.ops.table(self.page))
         if self.page in self.tables:

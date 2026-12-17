@@ -16,6 +16,7 @@ from tkinter import filedialog, messagebox, ttk
 import psutil
 from access import Access
 from timeline import Timeline
+from radar import Radar
 from cleaner import Cleaner
 from evidence import Evidence
 from discovery import Manager, TOOLS, identify
@@ -130,7 +131,8 @@ class Guard:
         from concurrent.futures import ThreadPoolExecutor
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.disk_job = self.worker.submit(disks)
-        self.timeline = Timeline(tabs)
+        self.radar = Radar()
+        self.timeline = Timeline(tabs, on_clear=self.radar.clear)
         self.access = Access(self, tabs, ROOT / "rules.json", TOOLS)
         self.cleaner = Cleaner(tabs)
         self.manager = Manager(tabs)
@@ -288,14 +290,17 @@ class Guard:
             self.alarm(key,active,detail,name in ("Claude","Cursor","Antigravity","Codex","Trae","Trae CN"))
         status = "进程 I/O 含管道和网络 · 整机流量按网卡合计 · 仅统计运行期间"
         tcp_tools = []
+        peers = []
         try:
             connections = psutil.net_connections("tcp")
             self.timeline.sample_network(connections)
             for conn in connections:
                 if conn.pid in names and conn.status == "ESTABLISHED" and conn.raddr:
                     tcp_tools.append(names[conn.pid])
+                    peers.append((names[conn.pid],conn.pid,conn.raddr.ip,conn.raddr.port))
                     self.connections.insert("", "end", values=(names[conn.pid],conn.pid,conn.laddr.port,conn.raddr.ip,conn.raddr.port))
-        except psutil.Error:
+        except (psutil.Error, OSError):
+            peers = None
             connections=[]
             status += " · TCP 信息不可用"
         self.evidence.update(current,rows,elapsed,connections,totals,self.desktop.cfg.get("dailyGB",0))
@@ -327,6 +332,7 @@ class Guard:
             self.disk_job = None
         write = sum(r[3] for r in rows)/MB/elapsed
         self.desktop.overview.record(write,upload,download,disk_rate)
+        self.radar.record(time.time(), rows, elapsed, peers)
         rates=f"AI {write:.2f}   ↑ {upload:.2f}   ↓ {download:.2f} MB/s"
         if self.desktop.tray:
             self.desktop.tray.title=rates

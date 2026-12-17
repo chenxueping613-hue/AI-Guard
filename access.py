@@ -266,12 +266,14 @@ class Access:
                     self.guard.notify(f"敏感目录新增 {len(fresh)} 个打开文件 · {tool} {exe} PID {pid} · 见文件访问")
                 self.previous = sensitive
                 self.live = sorted(rows)
+                self.guard.radar.observe_files(self.live, self.rules, seen, errors, time.time())
                 self.summary = f"抽样 {seen} 个进程 · 无法访问 {errors} 个 · 敏感 {len(sensitive)} 项 · 打开中仅表示存在文件句柄"
                 if not self.rules["allowed"]:
                     self.summary += " · 请添加允许目录"
                 if not self.imported:
                     self.render()
         except Exception as error:
+            self.guard.radar.files = None
             self.info.configure(text=f"抽样失败 {error}")
         self.guard.root.after(4500 if self.guard.active else 25000,self.poll)
 

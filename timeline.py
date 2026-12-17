@@ -69,7 +69,8 @@ class SecurityReader:
 
 
 class Timeline:
-    def __init__(self, tabs):
+    def __init__(self, tabs, on_clear=None):
+        self.on_clear = on_clear
         self.records = deque(maxlen=1500)
         self.network = deque(maxlen=12)
         self.reader = SecurityReader()
@@ -146,6 +147,8 @@ class Timeline:
 
     def clear(self):
         self.records.clear()
+        if self.on_clear:
+            self.on_clear()
         self.detail.configure(text="")
         self.redraw()
         self.refresh()

@@ -1,6 +1,6 @@
 # AI Guard
 
-[中文指南](README.zh-CN.md) · [Windows x64 beta](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.1.0-beta.1) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
+[中文指南](README.zh-CN.md) · [Windows x64 beta](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
 Which AI tool is writing data? Which project files changed? AI Guard brings Windows process activity, network connections and local project snapshots into one desktop app.
 
@@ -8,7 +8,15 @@ Which AI tool is writing data? Which project files changed? AI Guard brings Wind
 
 *Installed Windows interface with simulated data. English translation is partial.*
 
-## Activity Radar · Interactive demo
+## Live Activity Radar
+
+Open **Activity Radar** in the Windows app. Inspect sampled file handles, process write I/O, sensitive or out-of-scope handles and established TCP connections. Configure allowed folders under Audit → File access. Process writes include pipes and network activity. A connection alone cannot prove a file upload.
+
+Select a row to freeze the display and inspect its PID, file or endpoint. Use the slider or replay up to 60 recent samples at one sample per second. **Go live** catches up with background collection. Each category shows up to two examples. The top cards open current views, even during replay. File scans have their own timestamp. A dash indicates unavailable data.
+
+![Windows Activity Radar with test data](docs/radar-en.png)
+
+## Standalone demo · Simulated data
 
 Built with GitHub Copilot Fusion. Follow a simulated assistant as it opens a file outside its workspace and then connects to a server. The timing alone cannot establish an upload.
 
@@ -20,7 +28,7 @@ Open the downloaded HTML in a browser and press **Play**. At the 12-second pause
 
 ## Get started
 
-1. Download the EXE and SHA256SUMS.txt from the [beta release](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.1.0-beta.1). Compare the SHA-256 value using PowerShell `Get-FileHash .\AI-Guard-0.1.0-beta.1-windows-x64.exe`. The installer is unsigned.
+1. Download the EXE and SHA256SUMS.txt from the [beta release](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1). Compare the SHA-256 value using PowerShell `Get-FileHash .\AI-Guard-0.2.0-beta.1-windows-x64.exe`. The installer is unsigned.
 2. Install for your account in a private, writable directory. Microsoft Edge WebView2 Runtime is required. Launch AI Guard from Start.
 3. Open Settings (设置) to choose English. Review detected tools, then set allowed and sensitive folders under File access. Start with a disposable project before enabling recovery.
 

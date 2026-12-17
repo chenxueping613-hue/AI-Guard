@@ -10,6 +10,10 @@ Settings, custom rules, history and alerts may persist beside the executable. Da
 
 设置、自定义规则、历史和报警可能保存在程序旁。日统计默认保留 90 天，报警最多 2000 条。项目保护会明文复制符合条件的文件，包括可能含密钥的忽略文件。请限制安装目录访问权限。导出报告与回收站内容需另行管理。
 
+Radar holds up to 60 recent samples in memory, including selected paths, PIDs and endpoints. Clear the audit timeline or exit to discard this buffer. Sampling continues while the display is paused.
+
+雷达在内存中保留最近 60 次采样，含部分文件路径、PID 和网络端点。清空审计时间线或退出可丢弃这批记录。暂停画面时后台仍会采样。
+
 ## Network · 网络
 
 No automatic cloud sync of monitoring data. User-initiated rule updates contact raw.githubusercontent.com. WinGet checks may contact configured package sources. WebView2 and Windows have their own network behavior. Review exports before sharing.

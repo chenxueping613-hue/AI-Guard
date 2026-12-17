@@ -6,7 +6,15 @@ Windows 桌面端 AI 工具监测程序。可查看工具及子进程、磁盘�
 
 ![安装版监测总览，使用模拟数据](docs/zh.png)
 
-## AI 行为雷达 · 交互演示
+## 桌面版活动雷达
+
+打开左侧「活动雷达」，查看文件句柄、进程写入、目录命中和已建立的 TCP 连接。在「访问审计 → 文件访问」添加允许目录。目录命中统计敏感目录和范围外的句柄。进程写入包含管道与网络活动，连接本身不能证明上传。
+
+点击采样摘录暂停画面，可查看 PID、文件路径或端点。拖动时间轴或按每秒一帧回放最近 60 次采样，点击「返回实时」继续跟踪。每类最多展示两条，点击顶部指标打开相应的当前页面。后台采样在回放时继续。文件抽样有独立时间戳，横线表示数据不可用。
+
+![桌面版活动雷达，使用测试数据](docs/radar-zh.png)
+
+## 独立演示 · 模拟数据
 
 使用 GitHub Copilot Fusion 制作。模拟助手先在工作区外打开文件，随后建立网络连接。仅凭两次事件的时间关系，无法判断文件是否上传。
 
@@ -18,7 +26,7 @@ Windows 桌面端 AI 工具监测程序。可查看工具及子进程、磁盘�
 
 ## 下载安装
 
-从 [Windows x64 测试版](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.1.0-beta.1) 下载 EXE 和 SHA256SUMS.txt。安装包未签名，请使用 PowerShell 的 Get-FileHash 核对 SHA256。需要 WebView2。安装到当前用户私有、可写目录，从开始菜单启动。卸载保留运行数据。
+从 [Windows x64 测试版](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1) 下载 EXE 和 SHA256SUMS.txt。安装包未签名，请使用 PowerShell 的 Get-FileHash 核对 SHA256。需要 WebView2。安装到当前用户私有、可写目录，从开始菜单启动。卸载保留运行数据。
 
 ## 功能演示
 

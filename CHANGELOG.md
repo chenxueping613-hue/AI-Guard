@@ -1,3 +1,13 @@
+# v0.2.0-beta.1
+
+Activity Radar is now part of the Windows app. Review recent file handles, process write I/O, directory flags and TCP connections. Pause, inspect and replay up to 60 samples without stopping monitoring. The offline demo continues to use simulated data.
+
+活动雷达现已接入 Windows 桌面版。查看文件句柄、进程写入、目录命中和 TCP 连接。支持暂停画面、检查明细和回放最近 60 次采样。独立演示仍使用模拟数据。
+
+Unsigned Windows x64 beta. Requires WebView2. Exit AI Guard before upgrading. Sampling may miss short events and does not prove uploads or physical disk writes.
+
+未签名的 Windows x64 测试版，需要 WebView2。升级前请退出旧版。抽样可能遗漏短时活动，不能证明上传或物理磁盘写入。
+
 # v0.1.0-beta.1
 
 First Windows x64 preview · 首个 Windows x64 预览版
