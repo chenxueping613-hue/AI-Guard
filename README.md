@@ -1,6 +1,22 @@
 # AI Guard
 
-[中文指南](README.zh-CN.md) · [Windows x64 beta](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
+[中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
+
+## AI Guard Core 0.4.0-alpha.13 · Windows x64 prerelease
+
+**[Download the portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.13) · [Core guide (中文)](native/CORE.md)
+
+See which AI tools are receiving data and writing files. The Rust core runs locally without Python. Its compact desktop notifications are advisory. By default, each tool triggers an alert above 200 MB received in 60 seconds, above 500 MB in a day, or at 30 distinct paths written in 60 seconds.
+
+1. Verify the ZIP with `Get-FileHash .\AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip` and compare it with the linked SHA-256 list. Extract the entire folder.
+2. Run **AI Guard - 管理员监测.cmd** and approve the Windows prompt for TCP counters and Security log access. The launcher uses Windows PowerShell.
+3. Edit `提醒设置.json` to change thresholds and `rules.example.json` to specify allowed and sensitive folders. Restart the monitor. The allowed list starts empty, so out-of-scope detection is initially inactive.
+
+Short connections can be missed. File attribution requires Windows file auditing and folder audit rules. Network activity alongside file writes cannot confirm a download.
+
+## Classic desktop app · 0.2.0-beta.1
+
+The screenshots, installer and Python instructions below cover the classic desktop app. The portable Core package runs separately.
 
 Which AI tool is writing data? Which project files changed? AI Guard brings Windows process activity, network connections and local project snapshots into one desktop app.
 
@@ -26,7 +42,7 @@ Built with GitHub Copilot Fusion. Follow a simulated assistant as it opens a fil
 
 Open the downloaded HTML in a browser and press **Play**. At the 12-second pause, select the 8s and 10s events to compare the evidence. This standalone demo uses simulated data only and runs separately from the Windows app.
 
-## Get started
+## Classic desktop installer
 
 1. Download the EXE and SHA256SUMS.txt from the [beta release](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1). Compare the SHA-256 value using PowerShell `Get-FileHash .\AI-Guard-0.2.0-beta.1-windows-x64.exe`. The installer is unsigned.
 2. Install for your account in a private, writable directory. Microsoft Edge WebView2 Runtime is required. Launch AI Guard from Start.

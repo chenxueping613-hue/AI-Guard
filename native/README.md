@@ -1,9 +1,16 @@
-# AI Guard Native 0.4.0-alpha.1
+# AI Guard Core 0.4.0-alpha.13
 
-Windows x64 · Rust 2021 · Win32/GDI. Independent monitoring preview. The Python desktop application remains available.
+[Windows x64 portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip) · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/SHA256SUMS.txt) · [使用指南](CORE.md) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.13)
 
-Build with cargo build --offline --release. Run cargo test --offline in an interactive Windows session with permission to read the TCP table. No external crates required.
+Extract the complete ZIP and run **AI Guard - 管理员监测.cmd**. Edit `提醒设置.json` and `rules.example.json` in the same folder. The Core monitor runs independently of the desktop GUI.
 
-Run target/release/ai-guard-native.exe. The light/dark preference is saved beside the executable. Sampling runs every three seconds. Click the timeline to hold a frame and the bottom left button to resume. Scroll to inspect more tools. Up to 60 frames stay in memory.
+## Build the Rust core on Windows
 
-Names in src/tools.tsv come from the Python built-in list. Only matching executable names count. Shared interpreter scripts, custom aliases and unmatched children are excluded. Process I/O includes network and pipes. First samples establish baselines. Missing process counters are omitted from totals. TCP counts include IPv4 and IPv6 established sockets. The radar plots tools by write rank and process count. No file auditing, cleanup, blocking, persistence of monitoring history or recovery in this preview.
+Run these commands from `native/` in an interactive Windows session with access to the TCP table.
+
+```powershell
+cargo test --release --locked --no-default-features
+cargo build --release --locked --no-default-features --bin ai-guard-core
+```
+
+To produce the portable folder and SHA-256 manifest, run `.\build.ps1 -CoreOnly -OutputDir .\target\portable-alpha.13` with a new output directory. The default desktop target is separate from the Core binary.
