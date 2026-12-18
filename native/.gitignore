@@ -1,0 +1,4 @@
+/target/
+
+!/src/core/rules.example.json
+!/src/core/提醒设置.json

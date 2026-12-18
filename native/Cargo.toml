@@ -1,0 +1,28 @@
+[package]
+name = "ai-guard-native"
+version = "0.4.0-alpha.13"
+edition = "2021"
+
+[lib]
+name = "guard_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["desktop"]
+desktop = ["dep:wry","dep:tao","dep:base64"]
+
+[[bin]]
+name = "ai-guard-native"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[[bin]]
+name = "ai-guard-core"
+path = "src/core/main.rs"
+
+[dependencies]
+base64 = {version="0.22", optional=true}
+serde_json = { version="1", features=["float_roundtrip"] }
+sha2 = "0.10"
+wry = {version="0.53", optional=true}
+tao = {version="0.34", optional=true}
