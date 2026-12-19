@@ -152,6 +152,7 @@ fn watched<'a>(name:&str,extra:&'a [String])->Option<&'a str>{
 }
 #[test]fn explicit_names(){
  let extra=vec!["Sample.exe".to_string(),"codex.exe".to_string()];
+ assert_eq!(identify("t3-code.exe"),Some("T3 Code"));
  assert_eq!(watched("sample.EXE",&extra),Some("Sample.exe"));
  assert_eq!(watched("sample2.exe",&extra),None);
  assert_eq!(watched("codex.exe",&extra),Some("Codex"));

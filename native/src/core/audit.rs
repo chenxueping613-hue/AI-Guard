@@ -122,7 +122,7 @@ fn cross_tool_event(){
  let rules=json!({"allowed":[],"sensitive":[]});
  let hit=parse(&xml,&procs,&rules,0.).unwrap();
  let msgs=super::privacy::Alerts::default().collect(&[hit]);
- assert_eq!(msgs,vec!["Claude · 跨工具读取 · Codex 登录配置 · PID 8"]);
+ assert_eq!(msgs,vec!["Claude · 跨工具读取 · Codex .codex/auth.json · PID 8"]);
  let denied=parse(&xml.replace("4663","4656"),&procs,&rules,0.).unwrap();
  assert_eq!(denied[6],"拒绝 4656");
  assert!(!denied[9].as_str().unwrap().contains("跨工具读取"));

@@ -2,13 +2,13 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.13 · Windows x64 prerelease
+## AI Guard Core 0.4.0-alpha.14 · Windows x64 prerelease
 
-**[Download the portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.13) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
+**[Download the portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
 
 See which AI tools are receiving data and writing files. The Rust core runs locally without Python. Its compact desktop notifications are advisory. By default, each tool triggers an alert above 200 MB received in 60 seconds, above 500 MB in a day, or at 30 distinct paths written in 60 seconds.
 
-1. Verify the ZIP with `Get-FileHash .\AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip` and compare it with the linked SHA-256 list. Extract the entire folder.
+1. Verify the ZIP with `Get-FileHash .\AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip` and compare it with the linked SHA-256 list. Extract the entire folder.
 2. Run **AI Guard - 管理员监测.cmd** and approve the Windows prompt for TCP counters and Security log access. The launcher uses Windows PowerShell.
 3. Edit `提醒设置.json` to change thresholds and `rules.example.json` to specify allowed and sensitive folders. Restart the monitor. The allowed list starts empty, so out-of-scope detection is initially inactive.
 

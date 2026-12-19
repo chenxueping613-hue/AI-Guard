@@ -2,13 +2,13 @@
 
 [English](README.md) · [隐私](PRIVACY.md) · [安全反馈](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## AI Guard Core 0.4.0-alpha.13 · Windows x64 预发布版
+## AI Guard Core 0.4.0-alpha.14 · Windows x64 预发布版
 
-**[下载便携版 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.13) · [使用指南](native/CORE.md)
+**[下载便携版 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14) · [使用指南](native/CORE.md)
 
 Rust 核心在本机运行，无需 Python。默认按 AI 工具分别统计，60 秒内接收超过 200 MB、当天接收超过 500 MB，或 60 秒内写入至少 30 个不同路径时弹出桌面提醒。下载提醒不会暂停程序或断网。
 
-1. 在 PowerShell 运行 `Get-FileHash .\AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip`，与上方校验文件比对后完整解压。
+1. 在 PowerShell 运行 `Get-FileHash .\AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip`，与上方校验文件比对后完整解压。
 2. 双击 **AI Guard - 管理员监测.cmd**，同意 Windows 授权以读取安全日志和 TCP 计数。启动入口使用系统自带的 Windows PowerShell。
 3. 双击 **修改提醒设置.cmd** 调整阈值。在 `rules.example.json` 中填写允许目录和敏感目录，保存后重启监测。默认允许目录为空，不判定范围外访问。
 

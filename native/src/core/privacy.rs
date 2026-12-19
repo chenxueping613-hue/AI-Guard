@@ -10,8 +10,11 @@ fn category(path:&str,home:&str)->Option<(&'static str,&'static str)>{
     if home.is_empty(){return None}
     let relative=path.strip_prefix(home.trim_end_matches('\\'))?.strip_prefix('\\')?;
     match relative{
-        ".claude.json"|".claude\\.credentials.json"=>Some(("Claude","Claude 登录配置")),
-        ".codex\\auth.json"=>Some(("Codex","Codex 登录配置")),
+        ".claude.json"=>Some(("Claude","Claude .claude.json")),
+        ".claude\\.credentials.json"=>Some(("Claude","Claude .claude/.credentials.json")),
+        ".git-credentials"=>Some(("",".git-credentials")),
+        ".npmrc"=>Some(("",".npmrc")),
+        ".codex\\auth.json"=>Some(("Codex","Codex .codex/auth.json")),
         _=>match relative.split('\\').next()?{
             ".cursor"=>Some(("Cursor","Cursor 配置目录")),
             ".ssh"=>Some(("",".ssh")),
@@ -45,10 +48,10 @@ impl Alerts{
         let mut out=Vec::new();
         for hit in hits{
             if let (Some(tool),Some(reason))=(hit[2].as_str(),hit[9].as_str()){
-                let key=format!("{tool} · {reason}");
+                let key=format!("{tool} · {reason} · PID {}",hit[0]);
                 if !self.0.contains_key(&key) && self.0.len()<1024{
                     self.0.insert(key.clone(),now);
-                    out.push(format!("{key} · PID {}",hit[0]));
+                    out.push(key);
                 }
             }
         }
@@ -65,7 +68,7 @@ impl Alerts{
     for p in [r"c:\users\demo2\.ssh\key",r"c:\users\demo\.ssh-old\key",r"d:\repo\.env.example"]{
         assert!(category(p,home).is_none());
     }
-    for p in [r"d:\repo\.env",r"c:\users\demo\.aws\config",r"c:\users\demo\.claude.json",r"c:\users\demo\.cursor\settings"]{
+    for p in [r"d:\repo\.env",r"c:\users\demo\.aws\config",r"c:\users\demo\.npmrc",r"c:\users\demo\.git-credentials",r"c:\users\demo\.claude.json",r"c:\users\demo\.cursor\settings"]{
         assert!(category(p,home).is_some());
     }
 }

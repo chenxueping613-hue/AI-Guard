@@ -59,7 +59,7 @@ pub unsafe fn draw(win:H,w:i32,h:i32,text:&str,trend:&[u64])->Option<Bitmap>{
  let find=|prefix:&str|parts.iter().find_map(|p|p.strip_prefix(prefix));
  let cap=find("超过 ");
  let (tag,line,sub)=if matches!(parts.first(),Some(&"跨工具读取"|&"敏感路径访问")){
-  (parts[0],parts[1..].join(" · "),"Windows 文件审核 · 4663".into())
+  (parts[0],parts.get(1).unwrap_or(&"").to_string(),format!("{} · Windows 4663",parts.get(2).unwrap_or(&"")))
  }else if let Some(n)=find("60 秒内记录到 "){
   let count=n.split_whitespace().next().unwrap_or("0");
   let mut line=find("已测接收 ").map(|s|{

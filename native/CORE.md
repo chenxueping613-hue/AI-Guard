@@ -4,10 +4,10 @@
 
 ## alpha.14 本地预览
 
-- 监测过程中输入 `net`，或执行 `ai-guard-core.exe --net`，查看最近采样的工具名、PID、远端地址与端口、采样间收发字节增量。最多显示 2048 条 TCP 连接，含回环。计数不可用时显示未知，不进行 DNS 查询。
+- 监测过程中输入 `net`，或执行 `ai-guard-core.exe --net`，查看最近采样的工具名、PID、远端地址与端口、采样间收发字节增量。最多显示 2048 条 TCP 连接，含回环。计数不可用时显示未知，不进行 DNS 查询。单独执行 --net 不轮询安全日志。
 - 追加 `--watch-exe MyAgent.exe` 可临时监测指定程序，可重复。按进程名匹配，不能证明发布者或区分共享宿主的编辑器扩展。内置新增 T3 Code、Cline、Roo Code、Zed、Warp 和 Qoder 的独立进程名。
-- 默认预设只匹配日志路径，不读取文件内容。匹配当前用户的 .claude.json、.claude/.credentials.json、.codex/auth.json、.cursor、.ssh、.aws、.azure、.kube、.gnupg 及各目录下的 .env 和 .env.*（不含 example、sample、template）。可在规则文件设置 `"sensitive_presets": false` 关闭。预设不替代 --input 的显式目录规则。
-- 其他工具访问 Claude、Codex 或 Cursor 对应路径且 4663 含读取位时显示红色跨工具提醒。目录列举与文件读取可能共享访问位，提醒不能证明读取了凭证内容。相同工具同类提醒一分钟内合并。拒绝事件不算读取。默认只提醒，主动启用 ask/auto 时敏感路径也参与目录防护。
+- 默认预设只匹配日志路径，不读取文件内容。匹配当前用户的 .claude.json、.claude/.credentials.json、.codex/auth.json、.cursor、.ssh、.aws、.azure、.kube、.gnupg、.npmrc、.git-credentials 及各目录下的 .env 和 .env.*（不含 example、sample、template）。可在规则文件设置 `"sensitive_presets": false` 关闭。预设不替代 --input 的显式目录规则。
+- 其他工具访问 Claude、Codex 或 Cursor 对应路径且 4663 含读取位时显示红色跨工具提醒。目录列举与文件读取可能共享访问位，提醒不能证明读取了凭证内容。相同工具、PID 和预设标签的提醒一分钟内合并。拒绝事件不算读取。默认只提醒，主动启用 ask/auto 时敏感路径也参与目录防护。
 - Security 日志查询窗口 20 秒，以记录号去重。每轮最多取最近 256 条，过载或长时间停顿仍可能遗漏。程序不会自动开启系统审核或配置 SACL。体检无近期事件不代表审核已关闭。
 
 ## 限制和下载

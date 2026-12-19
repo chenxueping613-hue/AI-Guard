@@ -21,6 +21,7 @@ fn alerts(v:Value){
 }
 #[derive(Default)]
 struct Sampler{
+ net_only:bool,
  endpoints:endpoints::Snapshot,
  bursts:burst::Bursts,
  trends:HashMap<String,Vec<u64>>,
@@ -68,6 +69,7 @@ impl Sampler{
    }
    self.tcp.insert(key,(up,down));
   }
+  if self.net_only{return (measured,tcp_count)}
   self.transfers.retain(|key,(tool,bytes)|{
    if self.tcp.contains_key(key){return true}
    if valid_tcp{self.watch.ended(tool,&key.4,key.5,*bytes);}
@@ -222,6 +224,16 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    _=>return Err(format!("未知参数 {arg}").into())
   }
  }
+ if net_once{
+  if recheck{return Err("--net 与 --recheck 不能同时使用".into())}
+  sampler.net_only=true;
+  let first=Instant::now();
+  sampler.collect(&monitor::processes_with(&extra)?,0.001,enable,&limits,false);
+  thread::sleep(Duration::from_secs(3));
+  sampler.collect(&monitor::processes_with(&extra)?,first.elapsed().as_secs_f64(),enable,&limits,false);
+  sampler.endpoints.print();
+  return Ok(())
+ }
  // Zero is not a valid CLI threshold and denotes an omitted override.
  let (minute,daily,files)=settings(&load()?)?;
  if limits[4]==0{limits[4]=minute}
@@ -288,7 +300,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    let flags=(if ok{0}else{1}) | (if id>0{2}else{0});
    std::process::exit(((flags<<28)|(total.min(16383)<<14)|measured.min(16383)) as i32);
   }
-  if once && !first{if net_once{sampler.endpoints.print()}break}
+  if once && !first{break}
   first=false;
   loop{
    let Some(wait)=Duration::from_secs(sampler.watch.interval).checked_sub(tick.elapsed()) else{break};
