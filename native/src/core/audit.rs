@@ -25,7 +25,7 @@ fn norm(path:&str)->String{path.trim_start_matches(r"\\?\").replace('/',r"\").to
 fn paths(v:&Value)->Vec<Value>{v.as_array().into_iter().flatten().filter_map(Value::as_str).map(|s|json!(norm(s))).collect()}
 pub fn validate(v:&Value)->bool{
  let valid=|g:&Value|["allowed","sensitive"].iter().all(|k|g[*k].as_array().is_some_and(|a|a.iter().all(|s|s.as_str().is_some_and(|p|std::path::Path::new(p).is_absolute()))));
- valid(v) && (v.get("tools").is_none() || v["tools"].as_object().is_some_and(|m|m.values().all(valid)))
+ v.get("sensitive_presets").is_none_or(Value::is_boolean) && valid(v) && (v.get("tools").is_none() || v["tools"].as_object().is_some_and(|m|m.values().all(valid)))
 }
 fn event_id(xml:&str)->Option<u32>{
  let (_,tail)=xml.split_once("<EventID")?;
@@ -50,15 +50,21 @@ fn parse(xml:&str,procs:&[Process],rules:&Value,since:f64)->Option<Value>{
  let mut sensitive=paths(&rules["sensitive"]);sensitive.extend(paths(&scope["sensitive"]));
  let path=field("ObjectName")?;
  if !std::path::Path::new(&path).is_absolute() || path.starts_with(r"\Device\"){return None}
- let label=guard_core::classify(&norm(&path),&allowed,&sensitive);
+ let normalized=norm(&path);
+ let label=guard_core::classify(&normalized,&allowed,&sensitive);
  let denied=match event_id(xml)?{4656=>true,4663=>false,_=>return None};
- let write=!denied && num(field("AccessMask")?)? & 6 != 0;
+ let mask=num(field("AccessMask")?)?;
+ let write=!denied && mask & 6 != 0;
+ let preset=if rules["sensitive_presets"]!=false{
+  super::privacy::preset(&normalized,&p.tool,!denied && mask&1!=0)
+ }else{None};
+ let label=if preset.is_some(){"敏感目录"}else{label};
  if !write && !matches!(label,"范围外"|"敏感目录"){return None}
- Some(json!([pid,p.born,p.tool,label,now()-when,path,if denied{"拒绝 4656"}else{"访问 4663"},field("AccessMask")?,write]))
+ Some(json!([pid,p.born,p.tool,label,now()-when,path,if denied{"拒绝 4656"}else{"访问 4663"},field("AccessMask")?,write,preset]))
 }
 pub fn poll(last:&mut u64,procs:&[Process],rules:&Value,since:f64)->io::Result<Vec<Value>>{
  let wide=|s:&str|s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
- let query=wide("*[System[(EventID=4663 or (EventID=4656 and band(Keywords,4503599627370496))) and TimeCreated[timediff(@SystemTime)<=10000]]]");
+ let query=wide("*[System[(EventID=4663 or (EventID=4656 and band(Keywords,4503599627370496))) and TimeCreated[timediff(@SystemTime)<=20000]]]");
  let mut hits=Vec::new();
  unsafe{
   let h=EvtQuery(0,wide("Security").as_ptr(),query.as_ptr(),0x201);
@@ -66,6 +72,7 @@ pub fn poll(last:&mut u64,procs:&[Process],rules:&Value,since:f64)->io::Result<V
   let q=Owned(h);
   let mut buf=vec![0u16;32768];
   let prev=*last;
+  let mut newest=prev;
   for _ in 0..256 {
    let (mut raw,mut count,mut used)=(0,0,0);
    if EvtNext(q.0,1,&mut raw,100,0,&mut count)==0{
@@ -78,12 +85,13 @@ pub fn poll(last:&mut u64,procs:&[Process],rules:&Value,since:f64)->io::Result<V
    let xml=String::from_utf16_lossy(&buf[..used as usize/2]);
    let Some(id)=xml.split_once("<EventRecordID>").and_then(|(_,r)|r.split('<').next()?.parse::<u64>().ok()) else{continue};
    if id<=prev{break}
-   *last=(*last).max(id);
+   newest=newest.max(id);
    if let Some(item)=parse(&xml,procs,rules,since){
-    if matches!(item[3].as_str(),Some("范围外"|"敏感目录")){println!("AUDIT id={id} pid={} tool={} result={} scope={} mask={} path={}",item[0],item[2],item[6],item[3],item[7],item[5]);}
+    if matches!(item[3].as_str(),Some("范围外"|"敏感目录")){println!("AUDIT id={id} pid={} tool={} result={} scope={} mask={} path={}",item[0],item[2],item[6],item[3],item[7],if item[9].is_string(){&item[9]}else{&item[5]});}
     if item[6]=="访问 4663"{hits.push(item)}
    }
   }
+  *last=newest;
  }
  Ok(hits)
 }
@@ -98,7 +106,25 @@ pub fn poll(last:&mut u64,procs:&[Process],rules:&Value,since:f64)->io::Result<V
  assert_eq!(parse(&xml.replace("0x1","0x2"),&procs,&json!({"allowed":["D:/"]}),0.).unwrap()[8],true);
  assert!(parse(&xml.replace("4663","9999"),&procs,&rules,0.).is_none());
  assert_eq!(event_id("<EventID Qualifiers='0'>4663</EventID>"),Some(4663));
+ let env=xml.replace(r"D:\Private\a",r"D:\project\.env");
+ assert_eq!(parse(&env,&procs,&rules,0.).unwrap()[9],"敏感路径访问 · .env");
+ assert!(parse(&env,&procs,&json!({"allowed":["D:/"],"sensitive_presets":false}),0.).is_none());
  assert_eq!(denied[8],false);
  assert_eq!(denied[6],"拒绝 4656");
  assert_eq!(denied[5],r"D:\Private\a");
+}
+
+#[test]
+fn cross_tool_event(){
+ let home=std::env::var("USERPROFILE").unwrap();
+ let xml=format!(r"<EventID Qualifiers='0'>4663</EventID><TimeCreated SystemTime='2026-12-18T10:20:00.000Z'/><Data Name='ObjectType'>File</Data><Data Name='ProcessId'>8</Data><Data Name='ProcessName'>D:\demo.exe</Data><Data Name='AccessMask'>0x1</Data><Data Name='ObjectName'>{home}\.codex\auth.json</Data>");
+ let procs=[Process{pid:8,born:1.,tool:"Claude".into(),image:r"D:\demo.exe".into(),direct:true}];
+ let rules=json!({"allowed":[],"sensitive":[]});
+ let hit=parse(&xml,&procs,&rules,0.).unwrap();
+ let msgs=super::privacy::Alerts::default().collect(&[hit]);
+ assert_eq!(msgs,vec!["Claude · 跨工具读取 · Codex 登录配置 · PID 8"]);
+ let denied=parse(&xml.replace("4663","4656"),&procs,&rules,0.).unwrap();
+ assert_eq!(denied[6],"拒绝 4656");
+ assert!(!denied[9].as_str().unwrap().contains("跨工具读取"));
+ assert!(parse(&xml,&procs,&rules,now()+1.).is_none());
 }

@@ -4,7 +4,7 @@
 
 ## AI Guard Core 0.4.0-alpha.13 · Windows x64 prerelease
 
-**[Download the portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.13) · [Core guide (中文)](native/CORE.md)
+**[Download the portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/AI-Guard-Core-0.4.0-alpha.13-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.13/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.13) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
 
 See which AI tools are receiving data and writing files. The Rust core runs locally without Python. Its compact desktop notifications are advisory. By default, each tool triggers an alert above 200 MB received in 60 seconds, above 500 MB in a day, or at 30 distinct paths written in 60 seconds.
 
@@ -13,6 +13,18 @@ See which AI tools are receiving data and writing files. The Rust core runs loca
 3. Edit `提醒设置.json` to change thresholds and `rules.example.json` to specify allowed and sensitive folders. Restart the monitor. The allowed list starts empty, so out-of-scope detection is initially inactive.
 
 Short connections can be missed. File attribution requires Windows file auditing and folder audit rules. Network activity alongside file writes cannot confirm a download.
+
+### Run one task in a Windows AppContainer
+
+From the extracted folder in PowerShell, use a **new directory for each run**. The account-free self-check uses a public connectivity probe. Replace the example executable with a trusted standalone program. The last command asks before downloading a file into a managed cache.
+
+```powershell
+.\ai-guard-core.exe --check-isolation "$env:TEMP\GuardCheck-$([guid]::NewGuid())"
+.\ai-guard-core.exe --isolate "$env:TEMP\GuardTask-$([guid]::NewGuid())" "D:\Tools\reader.exe"
+.\ai-guard-core.exe --fetch https://example.org/file.bin D:\GuardCache 500
+```
+
+Isolation applies only to the child started with `--isolate`. See [the English guide](native/CORE.en.md) for explicit file import, Windows access limits and `--managed`.
 
 ## Classic desktop app · 0.2.0-beta.1
 

@@ -58,7 +58,9 @@ pub unsafe fn draw(win:H,w:i32,h:i32,text:&str,trend:&[u64])->Option<Bitmap>{
  let parts:Vec<_>=fields.collect();
  let find=|prefix:&str|parts.iter().find_map(|p|p.strip_prefix(prefix));
  let cap=find("超过 ");
- let (tag,line,sub)=if let Some(n)=find("60 秒内记录到 "){
+ let (tag,line,sub)=if matches!(parts.first(),Some(&"跨工具读取"|&"敏感路径访问")){
+  (parts[0],parts[1..].join(" · "),"Windows 文件审核 · 4663".into())
+ }else if let Some(n)=find("60 秒内记录到 "){
   let count=n.split_whitespace().next().unwrap_or("0");
   let mut line=find("已测接收 ").map(|s|{
    let mb=s.strip_suffix(" MB").and_then(|v|v.parse::<f64>().ok()).unwrap_or(0.);
@@ -73,7 +75,7 @@ pub unsafe fn draw(win:H,w:i32,h:i32,text:&str,trend:&[u64])->Option<Bitmap>{
  }else{("下载监测",parts.join(" · "),String::new())};
  let single=0x8020;
  let title_end=(16+label(name,[16,12,199,36],15,700,0x172615,single)).min(199);
- label(tag,[title_end+15,15,w-32,36],11,600,0x397350,single);
+ label(tag,[title_end+15,15,w-32,36],11,600,if tag=="跨工具读取"{0x2633c0}else{0x397350},single);
  label("×",[w-34,6,w-6,30],18,400,0x879085,1);
  let plot=trend.len()>1&&trend.iter().any(|n|*n>0)&&label(&line,[0,0,0,0],12,400,0x374136,0x400)<=188;
  label(&line,[16,39,if plot{207}else{w-12},61],12,400,0x374136,single);

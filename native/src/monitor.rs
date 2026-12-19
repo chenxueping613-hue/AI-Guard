@@ -146,7 +146,20 @@ mod tests{
 pub struct Process {
  pub pid:u32,pub born:f64,pub tool:String,pub image:String,pub direct:bool,
 }
-pub fn processes()->std::io::Result<Vec<Process>> {
+pub fn processes()->std::io::Result<Vec<Process>> {processes_with(&[])}
+fn watched<'a>(name:&str,extra:&'a [String])->Option<&'a str>{
+ identify(name).or_else(||extra.iter().find(|s|s.eq_ignore_ascii_case(name)).map(String::as_str))
+}
+#[test]fn explicit_names(){
+ let extra=vec!["Sample.exe".to_string(),"codex.exe".to_string()];
+ assert_eq!(watched("sample.EXE",&extra),Some("Sample.exe"));
+ assert_eq!(watched("sample2.exe",&extra),None);
+ assert_eq!(watched("codex.exe",&extra),Some("Codex"));
+ for name in ["T3 Code","Cline","Roo Code","Zed","Warp","Qoder"]{
+  assert_eq!(identify(&format!("{name}.exe")),Some(name));
+ }
+}
+pub fn processes_with(extra:&[String])->std::io::Result<Vec<Process>> {
  #[link(name="kernel32")]
  extern "system" {fn QueryFullProcessImageNameW(h:Handle,f:u32,b:*mut u16,n:*mut u32)->i32;}
  let mut tree=HashMap::new();
@@ -167,7 +180,7 @@ pub fn processes()->std::io::Result<Vec<Process>> {
  let mut stack=Vec::new();
  let mut children:HashMap<u32,Vec<u32>>=HashMap::new();
  for (&pid,(parent,name)) in &tree{
-  if let Some(tool)=identify(name){stack.push((pid,tool,0,true))}
+  if let Some(tool)=watched(name,extra){stack.push((pid,tool,0,true))}
   else {children.entry(*parent).or_default().push(pid)}
  }
  let mut result=Vec::new();

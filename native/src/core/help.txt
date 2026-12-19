@@ -1,0 +1,22 @@
+AI Guard Core · Windows 本地监测
+  ai-guard-core.exe [监测选项]           持续观察，输入 quit 退出
+  --once                                采样两轮后退出
+  --diagnose                            检查安全日志、审核策略及本机 TCP
+  --net                                 采样两轮并列出 TCP 远端和流量
+  --watch-exe MyAgent.exe               追加监测的进程名，可重复指定
+  --enable-tcp                          尝试启用 TCP 计数，建议管理员运行
+  --rules FILE                          目录规则与敏感路径预设
+  --system-downloads | --watch-downloads DIR   监测下载目录
+  --daily-mb MB | --burst-files N        当日接收或批量文件提醒
+  --limits READ WRITE SEND RECEIVE MB_PER_MIN  前四项单位 MB/s
+  --caps CPU_PERCENT MIB                限制监测器资源
+  --quiet | --verbose | --watch-log FILE
+
+监测中输入
+  net 连接明细    list 进程    usage 当日用量    status 状态    quit 退出
+
+单次任务（详情和限制见 CORE.md）
+  --check-isolation NEW_DIRECTORY [--internet]   无账号检测，会尝试联网
+  --isolate NEW_DIRECTORY [--internet] [--input FILE] PROGRAM.exe [args...]
+  --fetch HTTPS_URL CACHE_DIR DAILY_MB
+  --managed HTTPS_URL CACHE_DIR DAILY_MB NEW_DIRECTORY PROGRAM.exe [args...]

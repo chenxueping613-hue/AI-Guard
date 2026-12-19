@@ -1,6 +1,14 @@
-# AI Guard Core 0.4.0-alpha.13
+# AI Guard Core 0.4.0-alpha.14
 
 独立 Windows x64 控制台程序。只需 ai-guard-core.exe，无需 Python、WebView2 或 guard_core.dll。默认启动后每三秒采样，关闭窗口后停止。旧桌面程序仍使用原有兼容后台。
+
+## alpha.14 本地预览
+
+- 监测过程中输入 `net`，或执行 `ai-guard-core.exe --net`，查看最近采样的工具名、PID、远端地址与端口、采样间收发字节增量。最多显示 2048 条 TCP 连接，含回环。计数不可用时显示未知，不进行 DNS 查询。
+- 追加 `--watch-exe MyAgent.exe` 可临时监测指定程序，可重复。按进程名匹配，不能证明发布者或区分共享宿主的编辑器扩展。内置新增 T3 Code、Cline、Roo Code、Zed、Warp 和 Qoder 的独立进程名。
+- 默认预设只匹配日志路径，不读取文件内容。匹配当前用户的 .claude.json、.claude/.credentials.json、.codex/auth.json、.cursor、.ssh、.aws、.azure、.kube、.gnupg 及各目录下的 .env 和 .env.*（不含 example、sample、template）。可在规则文件设置 `"sensitive_presets": false` 关闭。预设不替代 --input 的显式目录规则。
+- 其他工具访问 Claude、Codex 或 Cursor 对应路径且 4663 含读取位时显示红色跨工具提醒。目录列举与文件读取可能共享访问位，提醒不能证明读取了凭证内容。相同工具同类提醒一分钟内合并。拒绝事件不算读取。默认只提醒，主动启用 ask/auto 时敏感路径也参与目录防护。
+- Security 日志查询窗口 20 秒，以记录号去重。每轮最多取最近 256 条，过载或长时间停顿仍可能遗漏。程序不会自动开启系统审核或配置 SACL。体检无近期事件不代表审核已关闭。
 
 ## 限制和下载
 
@@ -63,7 +71,7 @@ $box = Join-Path $PWD ("session-" + [guid]::NewGuid())
 双击「AI Guard - 管理员监测.cmd」并接受 Windows UAC 授权。入口使用系统 Windows PowerShell 启动本目录的 Rust 程序，加载 rules.example.json 和提醒设置.json，自动查找当前用户的下载目录。下载目录不可用时继续其他监测。移动时请复制整个目录。直接运行 EXE 不会自动提权。
 默认 allowed 和 sensitive 均为空，不做范围外判定。编辑 rules.example.json，填写自己的绝对路径，保存后重启。例如将 allowed 设置为 ["D:/Projects"]，将 sensitive 设置为 ["D:/Private"]。tools 可按工具单独设置，例如 {"Codex":{"allowed":["D:/Projects"],"sensitive":[]}}。目录分类用于审计，默认不拦截。运行管理员监测.cmd 时追加 check 可做两轮自检，flags 的最低位为 1 表示日志读取失败。
 
-管理员终端运行 .\ai-guard-core.exe --diagnose 会检查日志读取，并在本机回环连接发送 16384 字节、接收 8192 字节。Security=0 TCP=0 表示两项均通过。--recheck 为短时实机计数测试，会启用受监测连接计数，退出码编码了覆盖数量，不是普通成功码。
+管理员终端运行 .\ai-guard-core.exe --diagnose 会检查日志读取，并在本机回环连接发送 16384 字节、接收 8192 字节。体检分别显示日志权限、最近事件、文件系统成功审核策略和 TCP 回环计数。--recheck 为短时实机计数测试，会启用受监测连接计数，退出码编码了覆盖数量，不是普通成功码。
 
 ## 使用
 

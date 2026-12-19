@@ -1,5 +1,6 @@
 {
   "allowed": [],
   "sensitive": [],
+  "sensitive_presets": true,
   "tools": {}
 }

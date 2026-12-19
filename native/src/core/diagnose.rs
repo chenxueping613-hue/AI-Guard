@@ -26,14 +26,54 @@ fn test(ip:&str)->Result<(),u32>{
  Err(9007)
 }
 pub fn ipv6()->i32{test("::1").err().unwrap_or(0) as i32}
+#[repr(C)]
+struct Policy { subcategory:[u32;4], flags:u32, category:[u32;4] }
+#[link(name="advapi32")]
+extern "system" {
+ fn AuditQuerySystemPolicy(id:*const u32,n:u32,result:*mut *mut Policy)->u8;
+ fn AuditFree(ptr:*mut Policy);
+}
+fn audit_policy()->std::io::Result<bool>{
+ // Audit File System: 0CCE921D-69AE-11D9-BED3-505054503030
+ let id=[0x0cce921du32,0x11d969ae,0x5050d3be,0x30305054];
+ let mut ptr=std::ptr::null_mut();
+ unsafe{
+  if AuditQuerySystemPolicy(id.as_ptr(),1,&mut ptr)==0 || ptr.is_null(){
+   return Err(std::io::Error::last_os_error())
+  }
+  let enabled=(*ptr).flags&1!=0;
+  AuditFree(ptr);
+  Ok(enabled)
+ }
+}
+fn status(code:u32)->&'static str{
+ match code{
+  0=>"已通过",
+  5|1314=>"权限不足，请使用管理员入口重试",
+  50=>"此系统不支持该计数",
+  _=>"检查失败，请核对系统设置"
+ }
+}
+#[test]fn checklist(){
+ assert!(status(5).contains("管理员"));
+ assert_ne!(status(0),status(50));
+ assert_ne!(status(0),status(9007));
+}
 pub fn run()->i32{
+ println!("AI Guard 本机体检 · 不修改审核策略");
  let mut last=0;
  let security=match audit::poll(&mut last,&[],&json!({}),audit::now()){
-  Ok(_)=>{println!("Security 读取成功，近期 4663 / 4656 事件可见 {}",last!=0);0}
-  Err(e)=>{println!("Security {e}");e.raw_os_error().unwrap_or(999)}
+  Ok(_)=>{println!("安全日志 · 可读取");
+    println!("最近 20 秒 · {}",if last==0{"未见匹配事件，不能据此判断审核开关"}else{"有 4663 或失败的 4656 事件"});0}
+  Err(e)=>{println!("安全日志 · {} ({e})",status(e.raw_os_error().unwrap_or(999) as u32));e.raw_os_error().unwrap_or(999)}
  };
+ match audit_policy(){
+  Ok(true)=>println!("文件系统成功审核 · 已开启，具体目录仍需配置 SACL"),
+  Ok(false)=>println!("文件系统成功审核 · 未开启，无法依靠 4663 判断文件访问"),
+  Err(e)=>println!("文件系统成功审核 · 无法确认，{} ({e})",status(e.raw_os_error().unwrap_or(999) as u32))
+ }
  let tcp=test("127.0.0.1").err().unwrap_or(0);
- println!("Security={security} TCP={tcp}");
+ println!("TCP 回环计数 · {} (代码 {tcp})",status(tcp));
  (security<<16)|tcp as i32
 }
 

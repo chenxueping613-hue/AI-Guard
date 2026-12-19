@@ -29,7 +29,7 @@ pub fn downloads() -> std::io::Result<PathBuf> {
 fn portable_defaults() {
     let rules:serde_json::Value = serde_json::from_str(include_str!("rules.example.json")).unwrap();
     assert!(super::audit::validate(&rules));
-    assert_eq!(rules, serde_json::json!({"allowed":[],"sensitive":[],"tools":{}}));
+    assert_eq!(rules, serde_json::json!({"allowed":[],"sensitive":[],"sensitive_presets":true,"tools":{}}));
     assert_eq!(super::settings(include_str!("提醒设置.json")).unwrap(), (200,500,30));
     assert!(downloads().unwrap().is_absolute());
 }
