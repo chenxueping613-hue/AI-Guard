@@ -9,9 +9,9 @@ AI Guard tracks file activity and measured TCP traffic locally. With default set
 ![A single test process wrote 30 paths and received one byte](docs/core-15-write.png)
 ![A synthetic cross-tool read alert](docs/core-15-sensitive.png)
 
-This branch contains the alpha.15 source. The published downloads below are for **alpha.14**. [Build the portable package](native/README.md) to try the alpha.15 commands.
+The portable ZIP is unsigned. Verify it against SHA256SUMS.txt before extracting. [Build from source](native/README.md).
 
-**[Download the earlier alpha.14 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
+**[Download the alpha.15 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/AI-Guard-Core-0.4.0-alpha.15-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.15) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
 
 1. Extract the full package, verify the executable against the enclosed checksum and run `.\ai-guard-core.exe --version` in PowerShell.
 2. Run **AI Guard - 管理员监测.cmd** and approve the Windows prompt for TCP counters and Security log access. The launcher uses Windows PowerShell.

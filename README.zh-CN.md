@@ -9,9 +9,9 @@ AI Guard 在本机观察 AI 工具的文件活动和 TCP 流量。两个同名�
 ![同一测试进程写入 30 个路径并接收 1 字节](docs/core-15-write.png)
 ![测试进程触发的跨工具提醒，目标为临时样本](docs/core-15-sensitive.png)
 
-本分支提供 alpha.15 源码。下方下载链接为已发布的 **alpha.14**，本节的新命令适用于 alpha.15。可按[构建说明](native/README.md)生成便携包。
+便携包内的程序未签名。解压前请对照 SHA256SUMS.txt 核对 ZIP 的哈希值。也可以[从源码构建](native/README.md)。
 
-**[下载旧版 alpha.14 便携包](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14) · [使用指南](native/CORE.md)
+**[下载 alpha.15 便携包](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/AI-Guard-Core-0.4.0-alpha.15-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.15) · [使用指南](native/CORE.md)
 
 1. 完整解压，核对包内校验文件。打开 PowerShell，运行 `.\ai-guard-core.exe --version`。
 2. 双击 **AI Guard - 管理员监测.cmd**，同意 Windows 授权以读取安全日志和 TCP 计数。启动入口使用系统自带的 Windows PowerShell。
