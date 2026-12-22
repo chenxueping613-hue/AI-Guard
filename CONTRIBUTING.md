@@ -4,6 +4,16 @@ Use [Issues](https://github.com/chenxueping613-hue/AI-Guard/issues) for reproduc
 
 欢迎提交可复现的问题和工具适配需求。请附程序、系统与工具版本，注明预期和实际结果。请替换真实路径和数据，安全问题走私密渠道。
 
+## Rust Core · 核心监测程序
+
+From the repository root on Windows x64, use the Rust toolchain with a matching linker to run the Core tests. 在仓库根目录运行以下命令，测试 Rust 核心及共享库。
+
+~~~powershell
+cargo test --locked --manifest-path native/Cargo.toml --no-default-features --lib --bin ai-guard-core
+~~~
+
+## Classic desktop app · 经典桌面版
+
 On Windows x64 with Python 3.12 and Tk, activate a fresh virtual environment. From the repository root run
 
 ~~~powershell

@@ -14,6 +14,18 @@ See which AI tools are receiving data and writing files. The Rust core runs loca
 
 Short connections can be missed. File attribution requires Windows file auditing and folder audit rules. Network activity alongside file writes cannot confirm a download.
 
+### First run on Windows
+
+Open PowerShell as administrator in the extracted folder and run `.\ai-guard-core.exe --diagnose`.
+
+| What you see | What to check |
+| --- | --- |
+| The TCP test reports bytes sent and received | The local loopback test worked. To inspect a running tool, type `net` in the monitor while the tool is connected. |
+| The Security log is readable but file events are missing | Check both Windows **Audit File System** success auditing and the auditing entries on the target folder. Core leaves these settings unchanged. |
+| No warning appears outside your project | Add the absolute project path to `allowed` in `rules.example.json` and restart. An empty list turns this check off. |
+
+Core can flag one AI tool reading another tool’s login file. Check the process ID and relative path before drawing conclusions. A read event alone cannot establish that data left the machine.
+
 ### Run one task in a Windows AppContainer
 
 From the extracted folder in PowerShell, use a **new directory for each run**. The account-free self-check uses a public connectivity probe. Replace the example executable with a trusted standalone program. The last command asks before downloading a file into a managed cache.
