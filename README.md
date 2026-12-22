@@ -2,19 +2,26 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.14 · Windows x64 prerelease
+## AI Guard Core 0.4.0-alpha.15 · Windows x64
 
-**[Download the portable ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
+AI Guard tracks file activity and measured TCP traffic locally. With default settings two processes writing 15 paths each stay below the alert threshold. One process writing 30 paths triggers an alert. The 200 MB minute and 500 MB daily receive limits apply separately to the tool total. These are actual Windows notifications from a controlled test process using synthetic data.
 
-See which AI tools are receiving data and writing files. The Rust core runs locally without Python. Its compact desktop notifications are advisory. By default, each tool triggers an alert above 200 MB received in 60 seconds, above 500 MB in a day, or at 30 distinct paths written in 60 seconds.
+![A single test process wrote 30 paths and received one byte](docs/core-15-write.png)
+![A synthetic cross-tool read alert](docs/core-15-sensitive.png)
 
-1. Verify the ZIP with `Get-FileHash .\AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip` and compare it with the linked SHA-256 list. Extract the entire folder.
+This branch contains the alpha.15 source. The published downloads below are for **alpha.14**. [Build the portable package](native/README.md) to try the alpha.15 commands.
+
+**[Download the earlier alpha.14 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/AI-Guard-Core-0.4.0-alpha.14-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.14/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
+
+1. Extract the full package, verify the executable against the enclosed checksum and run `.\ai-guard-core.exe --version` in PowerShell.
 2. Run **AI Guard - 管理员监测.cmd** and approve the Windows prompt for TCP counters and Security log access. The launcher uses Windows PowerShell.
 3. Edit `提醒设置.json` to change thresholds and `rules.example.json` to specify allowed and sensitive folders. Restart the monitor. The allowed list starts empty, so out-of-scope detection is initially inactive.
 
 Short connections can be missed. File attribution requires Windows file auditing and folder audit rules. Network activity alongside file writes cannot confirm a download.
 
 ### First run on Windows
+
+Type `health` while monitoring to review evidence by tool and folder. To verify a specific directory in administrator PowerShell, replace the example path in `.\ai-guard-core.exe --check-project "D:\MyProject"` with a local folder where you permit a temporary sample. The file is removed on close.
 
 Open PowerShell as administrator in the extracted folder and run `.\ai-guard-core.exe --diagnose`.
 

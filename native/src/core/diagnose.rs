@@ -1,6 +1,6 @@
 use std::{net::{TcpListener,TcpStream},io::{Read,Write},time::Duration};
 use serde_json::json;
-use super::audit;
+use super::{audit,event::{Event,Kind}};
 fn test(ip:&str)->Result<(),u32>{
  let listener=TcpListener::bind((ip,0)).map_err(|_|9001u32)?;
  let remote=listener.local_addr().unwrap();
@@ -33,7 +33,7 @@ extern "system" {
  fn AuditQuerySystemPolicy(id:*const u32,n:u32,result:*mut *mut Policy)->u8;
  fn AuditFree(ptr:*mut Policy);
 }
-fn audit_policy()->std::io::Result<bool>{
+pub fn audit_policy()->std::io::Result<bool>{
  // Audit File System: 0CCE921D-69AE-11D9-BED3-505054503030
  let id=[0x0cce921du32,0x11d969ae,0x5050d3be,0x30305054];
  let mut ptr=std::ptr::null_mut();
@@ -45,6 +45,14 @@ fn audit_policy()->std::io::Result<bool>{
   AuditFree(ptr);
   Ok(enabled)
  }
+}
+pub fn policy_text(policy:&std::io::Result<bool>)->&'static str{
+ match policy{Ok(true)=>"已开启",Ok(false)=>"未开启",Err(_)=>"无法确认"}
+}
+#[test]fn policy_states(){
+ assert_eq!(policy_text(&Ok(true)),"已开启");
+ assert_eq!(policy_text(&Ok(false)),"未开启");
+ assert_eq!(policy_text(&Err(std::io::Error::from_raw_os_error(5))),"无法确认");
 }
 fn status(code:u32)->&'static str{
  match code{
@@ -62,15 +70,17 @@ fn status(code:u32)->&'static str{
 pub fn run()->i32{
  println!("AI Guard 本机体检 · 不修改审核策略");
  let mut last=0;
- let security=match audit::poll(&mut last,&[],&json!({}),audit::now()){
-  Ok(_)=>{println!("安全日志 · 可读取");
-    println!("最近 20 秒 · {}",if last==0{"未见匹配事件，不能据此判断审核开关"}else{"有 4663 或失败的 4656 事件"});0}
+ let security=match audit::poll_status(&mut last,&[],&json!({}),audit::now()){
+  Ok((_,scan))=>{println!("安全日志 · 可读取");
+    println!("最近 20 秒 · 系统审核事件 {} 条{} · 本次体检不验证具体目录",scan.scanned,if scan.saturated{"（已达扫描上限，可能遗漏）"}else{""});0}
   Err(e)=>{println!("安全日志 · {} ({e})",status(e.raw_os_error().unwrap_or(999) as u32));e.raw_os_error().unwrap_or(999)}
  };
- match audit_policy(){
-  Ok(true)=>println!("文件系统成功审核 · 已开启，具体目录仍需配置 SACL"),
-  Ok(false)=>println!("文件系统成功审核 · 未开启，无法依靠 4663 判断文件访问"),
-  Err(e)=>println!("文件系统成功审核 · 无法确认，{} ({e})",status(e.raw_os_error().unwrap_or(999) as u32))
+ let policy=audit_policy();
+ let state=policy_text(&policy);
+ match policy{
+  Ok(true)=>println!("文件系统成功审核 · {state}，具体目录仍需配置审核条目 (SACL)"),
+  Ok(false)=>println!("文件系统成功审核 · {state}，无法依靠 4663 判断文件访问"),
+  Err(e)=>println!("文件系统成功审核 · {state}，{} ({e})",status(e.raw_os_error().unwrap_or(999) as u32))
  }
  let tcp=test("127.0.0.1").err().unwrap_or(0);
  println!("TCP 回环计数 · {} (代码 {tcp})",status(tcp));
@@ -79,7 +89,7 @@ pub fn run()->i32{
 
 
 // Exercise real Windows TCP counters without using an AI account or remote network.
-fn transfer()->Result<Vec<String>,u32>{
+fn transfer()->Result<Vec<Event>,u32>{
  let ip="127.0.0.1";
  let listener=TcpListener::bind((ip,0)).map_err(|_|1u32)?;
  let remote=listener.local_addr().unwrap();
@@ -108,7 +118,7 @@ fn transfer()->Result<Vec<String>,u32>{
  sampler.bursts.receive(1,"对照进程",200_000_000);
  let mut msgs=sampler.bursts.poll(1,30,200);
  msgs.extend(sampler.watch.notices());
- if msgs.len()!=2||msgs.iter().any(|s|!s.starts_with(&p.tool)){return Err(9)}
+ if msgs.len()!=2||msgs.iter().any(|s|s.source!=p.tool){return Err(9)}
  Ok(msgs)
 }
 pub fn alerts()->i32{
@@ -117,8 +127,8 @@ pub fn alerts()->i32{
   eprintln!("Security {e}");result|=1
  }else{println!("Security OK")}
  let text=match transfer(){
-  Ok(msgs)=>msgs.join("\r\n"),
-  Err(e)=>{result|=(e as i32)<<8;format!("测试 · TCP 计数不可用 ({e})")}
+  Ok(mut msgs)=>{println!("{}",msgs[0]);msgs.pop().unwrap()},
+  Err(e)=>{result|=(e as i32)<<8;Event::new("测试",Kind::MonitorError(format!("TCP 计数不可用 ({e})")))}
  };
  println!("{text}");
  if !super::notice::popup(&text,5){result|=2}
@@ -142,14 +152,12 @@ pub fn verify_child(pid:u32)->i32{
   s.collect(&procs,0.5,true,&limits,false);
   let Ok(hits)=audit::poll(&mut last,&procs,&json!({"allowed":[],"sensitive":[]}),since) else{return 4};
   for hit in hits{s.bursts.audit(audit::now() as u64,&hit)}
-  let mut msgs=s.bursts.poll(audit::now() as u64,30,200);
+  let msgs=s.bursts.poll(audit::now() as u64,30,200);
   let daily=s.watch.notices();
-  minute |=msgs.iter().any(|m|m.starts_with("Codex · ")&&m.contains("超过 200 MB"));
-  files |=msgs.iter().any(|m|m.contains("疑似批量下载"));
-  if !daily.is_empty(){
-   msgs.clear();
-   msgs.extend(daily);
-   let text=msgs.join("\r\n").replacen("Codex · ","Codex  /  本机测试 · ",1);
+  minute |=msgs.iter().any(|m|m.source=="Codex" && matches!(m.kind,Kind::Minute{limit:200,..}));
+  files |=msgs.iter().any(|m|matches!(m.kind,Kind::Writes{..}));
+  if let Some(mut text)=daily.into_iter().next(){
+   text.source="Codex  /  本机测试".into();
    if !super::notice::popup(&text,4){return 5}
    if !minute{return 6}
    return if files{0}else{7}

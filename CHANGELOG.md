@@ -1,3 +1,11 @@
+# Core 0.4.0-alpha.15
+
+- Separate write alerts by process instance. Keep per-tool traffic alerts independent and display byte-accurate threshold crossings.
+- Add `health`, `--check-project`, `--only-exe` and `--version`. Preserve distinct target counts for sensitive presets.
+- Run Rust tests and verify the extracted portable package in Windows CI.
+
+批量写入按进程实例统计，流量按工具汇总。新增监测体检、指定目录样本验证、只监测指定程序和版本查询。敏感预设会统计不同目标数量。Windows 工作流加入 Rust 测试和便携包验证。
+
 # v0.2.0-beta.1
 
 Activity Radar is now part of the Windows app. Review recent file handles, process write I/O, directory flags and TCP connections. Pause, inspect and replay up to 60 samples without stopping monitoring. The offline demo continues to use simulated data.

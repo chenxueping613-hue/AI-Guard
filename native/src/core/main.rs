@@ -1,4 +1,7 @@
 mod audit;
+mod health;
+mod event;
+use event::{Event,Kind};
 mod endpoints;
 mod privacy;
 mod portable;
@@ -22,6 +25,7 @@ fn alerts(v:Value){
 #[derive(Default)]
 struct Sampler{
  net_only:bool,
+ tcp_available:bool,
  endpoints:endpoints::Snapshot,
  bursts:burst::Bursts,
  trends:HashMap<String,Vec<u64>>,
@@ -44,6 +48,7 @@ impl Sampler{
   let mut read=0u64;let mut write=0u64;
   let sockets=monitor::sockets();
   let valid_tcp=sockets.is_some();
+  self.tcp_available=valid_tcp;
   self.endpoints.begin(valid_tcp);
   if sockets.is_none(){eprintln!("TCP 表不可用")}
   for (pid,local,lp,remote,rp) in sockets.unwrap_or_default(){
@@ -84,7 +89,7 @@ impl Sampler{
   for p in procs{
    let id=(p.pid,p.born.to_bits());
    let net=volume.get(&p.pid);
-   if elapsed<=12.0 {if let Some(n)=net{self.bursts.receive(audit::now() as u64,&p.tool,n[1]);
+   if elapsed<=12.0 {if let Some(n)=net{self.bursts.measured(audit::now() as u64,&p.tool,p.pid,p.born,n[1]);
     *rates.entry(p.tool.clone()).or_default()+=n[1];}}
    let Some(current)=monitor::verified_counters(p.pid,p.born) else{
     missing+=1;self.watch.record(p,0,0,net.map_or(0,|n|n[1]));continue
@@ -157,6 +162,25 @@ fn watch_name(name:&str)->Result<String,&'static str>{
  assert!(watch_name("Example Tool.exe").is_ok());
  for s in ["*.exe",r"C:\x.exe","file",".exe"]{assert!(watch_name(s).is_err())}
 }
+fn included(p:&Process,names:&[String])->bool{
+ p.direct && p.image.rsplit('\\').next().is_some_and(|leaf|names.iter().any(|name|name.eq_ignore_ascii_case(leaf)))
+}
+fn selected(names:&[String],only:bool)->io::Result<Vec<Process>>{
+ let mut procs=monitor::processes_with(names)?;
+ if only{procs.retain(|p|included(p,names))}
+ Ok(procs)
+}
+#[test]fn explicit_scope(){
+ let mut p=Process{pid:7,born:1.,direct:true,tool:"A".into(),image:r"D:\Test\Agent.exe".into()};
+ let names=vec!["agent.exe".to_string()];
+ assert!(included(&p,&names));
+ p.direct=false;
+ assert!(!included(&p,&names));
+ p.direct=true;p.image=r"D:\Test\OtherAgent.exe".into();
+ assert!(!included(&p,&names));
+ let args=["--watch-exe","A.exe","--only-exe","B.exe"].map(str::to_owned);
+ assert!(run(args.into_iter(),||panic!()).is_err());
+}
 fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)->Outcome<()>{
  let mut caps=None;
  let mut recheck=false;let mut once=false;let mut enable=false;let mut verbose=false;
@@ -165,10 +189,13 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
  sampler.watch.limit=0;
  let mut extra=Vec::new();
  let mut net_once=false;
+ let mut only=false;
+ let mut additive=false;
  let mut rules=json!({"allowed":[],"sensitive":[]});
  let mut limits=[100,100,10,20,0];
  while let Some(arg)=args.next(){
   match arg.as_str(){
+   "--version"|"-V"=>{println!("AI Guard Core {}",env!("CARGO_PKG_VERSION"));return Ok(())}
    "--fixture-worker"=>return Ok(selfcheck::worker()?),
    "--check-isolation"=>{
     let folder=args.next().ok_or("需要新的测试目录")?;
@@ -192,10 +219,15 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    "--recheck"=>{once=true;enable=true;recheck=true;},
    "--diagnose6"=>std::process::exit(diagnose::ipv6()),
    "--verify-codex-child"=>std::process::exit(diagnose::verify_child(args.next().ok_or("PID")?.parse()?)),
-   "--preview-burst"=>{if !notice::chart("Antigravity · 疑似批量下载 · 超过 200 MB · 60 秒内记录到 35 个不同写入路径 · 已测接收 238.460 MB",4,&[4,4,6,4,12,3,9,7,15,4,6,3,13,10,18]){return Err("通知不可见".into())}return Ok(())}
-   "--preview"=>{if !notice::popup("Codex  /  预览 · 60 秒内接收 238 MB，超过 200 MB",4){return Err("通知不可见".into())}return Ok(())}
+   "--preview-burst"=>{if !notice::popup(&Event::new("示例工具",Kind::Writes{pid:1234,paths:35,received:Some(1)}),4){return Err("通知不可见".into())}return Ok(())}
+   "--preview"=>{if !notice::chart(&Event::new("示例工具",Kind::Minute{bytes:238_000_000,limit:200}),4,&[4,4,6,4,12,3,9,7,15,4,6,3,13,10,18]){return Err("通知不可见".into())}return Ok(())}
    "--test-alerts"=>std::process::exit(diagnose::alerts()),
    "--diagnose"=>std::process::exit(diagnose::run()),
+   "--check-project"=>{
+    let folder=args.next().ok_or("需要一个已有的本地目录")?;
+    if args.next().is_some(){return Err("参数过多".into())}
+    return health::probe(&folder).map_err(Into::into)
+   }
    "--caps"=>caps=Some((args.next().ok_or("CPU")?.parse::<u32>()?,args.next().ok_or("MiB")?.parse::<usize>()?)),
    "--burst-files"=>{count=args.next().ok_or("N")?.parse()?;if !(1..=4096).contains(&count){return Err("文件数应为 1 至 4096".into())}}
    "--system-downloads"=>match portable::downloads().and_then(|path|sampler.bursts.watch(path)){
@@ -206,7 +238,11 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    "--daily-mb"=>{let n=args.next().ok_or("MB")?.parse::<u64>()?;if !(1..=9999999).contains(&n){return Err("预算无效".into())} sampler.watch.limit=n;}
    "--watch-log"=>sampler.watch.log(args.next().ok_or("日志路径")?.into())?,
    "--quiet"=>sampler.watch.quiet=true,
-   "--watch-exe"=>{let name=watch_name(&args.next().ok_or("缺少进程名")?)?;
+   "--watch-exe"|"--only-exe"=>{
+    only|=arg=="--only-exe";
+    additive|=arg=="--watch-exe";
+    if only&&additive{return Err("--watch-exe 与 --only-exe 不能同时使用".into())}
+    let name=watch_name(&args.next().ok_or("缺少进程名")?)?;
     if !extra.iter().any(|s:&String|s.eq_ignore_ascii_case(&name)){extra.push(name)}
    }
    "--net"=>{net_once=true;once=true;}
@@ -228,9 +264,9 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
   if recheck{return Err("--net 与 --recheck 不能同时使用".into())}
   sampler.net_only=true;
   let first=Instant::now();
-  sampler.collect(&monitor::processes_with(&extra)?,0.001,enable,&limits,false);
+  sampler.collect(&selected(&extra,only)?,0.001,enable,&limits,false);
   thread::sleep(Duration::from_secs(3));
-  sampler.collect(&monitor::processes_with(&extra)?,first.elapsed().as_secs_f64(),enable,&limits,false);
+  sampler.collect(&selected(&extra,only)?,first.elapsed().as_secs_f64(),enable,&limits,false);
   sampler.endpoints.print();
   return Ok(())
  }
@@ -247,6 +283,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
  println!("AI Guard Core {} · 观察模式 · 首次采样建立基线 · 进程 I/O 包含管道及网络",env!("CARGO_PKG_VERSION"));
  println!("读/写/发送/接收 MB/s 与 60 秒接收 MB 限额 {limits:?} · TCP 无计数不代表零");
  println!("当日接收超过 {} MB 提醒 · 仅统计已监测流量",sampler.watch.limit);
+ if only{println!("仅监测指定名称的直接进程，不含其他子程序 · {}",extra.join("、"))}
  let mut privacy_alerts=privacy::Alerts::default();
  let audit_enabled=rules["sensitive_presets"]!=false || enable || rules["tools"].as_object().is_some_and(|m|!m.is_empty()) ||
   ["allowed","sensitive"].iter().any(|k|!rules[*k].as_array().unwrap().is_empty());
@@ -254,35 +291,37 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
   println!("未设置允许目录 · 不判定范围外访问")
  }
  if !audit_enabled{println!("文件审计未配置 · 使用 --rules 指定目录规则")}
- println!("下载仅提醒 · 60 秒内 {count} 个不同写入路径 · ask / auto 仅用于目录防护");
- if !once{println!("net 连接明细 · usage 日预算 · list 列出进程 · ask PID 询问 · auto PID 自动暂停 15 秒 · approve 确认 · resume 恢复 · reset 解除 · status 状态 · quit 退出")}
+ println!("流量与批量写入仅提醒 · 每进程 60 秒内 {count} 个不同写入路径 · ask / auto 仅用于目录防护");
+ if !once{println!("health 监测体检 · net 连接明细 · usage 日预算 · list 列出进程 · ask PID 询问 · auto PID 自动暂停 15 秒 · approve 确认 · resume 恢复 · reset 解除 · status 状态 · quit 退出")}
  let (tx,rx)=mpsc::sync_channel(16);
  thread::spawn(move||for s in io::stdin().lock().lines().map_while(Result::ok){if tx.send(s).is_err(){break}});
  let desktop=notice::worker();
  let mut last=Instant::now();
- let mut last_event=0;let mut last_message=String::new();
+ let mut last_event=0;
+ let mut health=health::Health::default();
  let mut first=true;
  'outer:loop{
   let tick=Instant::now();
   let elapsed=tick.duration_since(last).as_secs_f64().max(0.001);last=tick;
-  let mut procs=monitor::processes_with(&extra)?;
+  let mut procs=selected(&extra,only)?;
   sampler.watch.begin(&mut procs);
   let (measured,total)=sampler.collect(&procs,elapsed,enable,&limits,verbose||(first&&!sampler.watch.quiet));
   sampler.watch.resources(elapsed);
   let mut notices=Vec::new();
   if audit_enabled {
-   let message=match audit::poll(&mut last_event,&procs,&rules,since){
-    Ok(mut hits)=>{
+   match audit::poll_status(&mut last_event,&procs,&rules,since){
+    Ok((mut hits,info))=>{
+     health.success(&rules,&info);
      notices.extend(privacy_alerts.collect(&hits));
      for hit in &hits{sampler.bursts.audit(audit::now() as u64,hit)}
      hits.retain(|h|matches!(h[3].as_str(),Some("范围外"|"敏感目录")));
      alerts(call(json!(["protect","files",hits])));
-      if last_event==0{"尚未看到 4663 / 4656 事件，请核对文件审核策略及目录 SACL".to_owned()}else{"正在读取安全日志 4663 / 4656".to_owned()}},
-    Err(e) if e.raw_os_error()==Some(5)=>"安全日志读取被拒绝 (5)，请通过管理员入口启动".to_owned(),
-    Err(e)=>format!("文件审计不可用 · {e}")
-   };
-   if message!=last_message{println!("{message}");last_message=message}
+    }
+    Err(e)=>health.failure(&e),
+   }
   }
+  health.update(&rules,&procs,sampler.tcp_available,measured,total,first,elapsed);
+  if first || once || health.changed() {health.print(false);}
   notices.extend(sampler.bursts.poll(audit::now() as u64,count,limits[4]));
   if saved.elapsed().as_secs()>=60 || !sampler.watch.daily.is_empty(){
    if let Some(ref path)=state{if let Err(e)=sampler.watch.save(path){eprintln!("日统计保存失败 {e}")}}
@@ -291,7 +330,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
   notices.extend(sampler.watch.notices());
   for msg in notices{
    println!("\x07[提醒] {msg}");
-   let trend=if msg.contains("跨工具读取") || msg.contains("敏感路径访问"){vec![]}else{sampler.trends.get(msg.split(" · ").next().unwrap_or("")).cloned().unwrap_or_default()};
+   let trend=if msg.traffic(){sampler.trends.get(&msg.source).cloned().unwrap_or_default()}else{vec![]};
    if !once && desktop.try_send((trend,msg)).is_err(){eprintln!("桌面通知队列已满")}
   }
   if recheck && !first{
@@ -310,6 +349,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    let fields:Vec<_>=line.split_whitespace().collect();
    match fields.as_slice(){
     ["net"]=>sampler.endpoints.print(),
+    ["health"]=>health.print(true),
     ["usage"]=>sampler.watch.report(),
     ["quit"]=>break 'outer,
     ["list"]=>for p in &procs{if p.direct{println!("{} PID {} {}",p.tool,p.pid,p.image)}},

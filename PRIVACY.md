@@ -4,7 +4,13 @@ AI Guard samples process names, IDs, resource counters, network endpoints and fi
 
 AI Guard 会抽样进程、资源计数、网络端点和文件路径，并检查本机安装记录和已知缓存位置。路径、地址和命令入口可能暴露身份或项目。访问事件覆盖有限。
 
-## Local data · 本地数据
+## Portable Core · 便携版
+
+Daily receive totals are saved in `%LOCALAPPDATA%\AI-Guard-received.json`. Regular monitoring keeps recent path summaries and folder evidence in memory. Console output may contain absolute paths and remote addresses. The optional `--check-project` sample is automatically removed on close. Windows may retain audit records independently. Review your isolation and download directories separately before removal.
+
+Core 将当日接收总量保存在 `%LOCALAPPDATA%\AI-Guard-received.json`。普通监测的路径摘要和目录观测状态保存在内存。控制台可能显示完整路径和远端地址。`--check-project` 只操作专用临时样本，关闭时自动清理，Windows 仍可能保留审核事件。移除时请另行检查隔离工作目录和下载缓存。
+
+## Classic desktop data · 经典桌面版本地数据
 
 Settings, custom rules, history and alerts may persist beside the executable. Daily usage defaults to 90 days and alerts to 2,000 entries. Project protection copies eligible file contents into restore-points in plaintext, including ignored files and potentially secrets. Keep the install directory private. Exported reports and files in the Recycle Bin remain under your control.
 

@@ -1,12 +1,35 @@
-# AI Guard Core for Windows x64
+# AI Guard Core 0.4.0-alpha.15 for Windows x64
 
-[中文指南](CORE.md) · [alpha.14 binaries](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.14)
+[中文指南](CORE.md)
 
 Extract the ZIP and run `AI Guard - 管理员监测.cmd` for elevated monitoring. The launcher uses Windows PowerShell. The Rust executable runs without Python. Run `ai-guard-core.exe --help` for commands. Type `quit` to exit. Keep one monitor running per account.
 
+## Check a project
+
+Run `.\ai-guard-core.exe --version` in the extracted folder. The console and notifications use Chinese. The following commands work in either language.
+
+| In the monitor | Result |
+| --- | --- |
+| `health` | Shows the active tools, measurable TCP connections, Security log access, success audit policy and evidence for each tool and allowed folder. |
+| `list` | Lists directly matched executable paths and process IDs. Check these before taking action. |
+| `net` | Lists recent TCP connections. Unknown counters differ from a measured zero. |
+| `usage` | Shows daily measured receive bytes per tool. |
+| `quit` | Saves daily usage and exits. |
+
+A folder marked **未验证** has no matching read or write evidence yet. **仅见读位**, **仅见写位** and **已见读写位** indicate read, write or both access bits observed this session. The observations can refer to different files. Other activity in the system log cannot verify a project. Watch for a possible gap if a scan reaches 256 records or stalls beyond the 20-second query window.
+
+To check a specific folder, replace the example with an existing local directory where you permit a temporary file. Run in an administrator PowerShell window.
+
+```powershell
+.\ai-guard-core.exe --diagnose
+.\ai-guard-core.exe --check-project "D:\MyProject"
+```
+
+The second command creates a new sample, reopens the same object, writes and reads a short fixed string, then closes it for automatic deletion. It waits up to about six seconds for matching event 4663 evidence. Exit 0 requires both access bits. This test does not change Windows audit settings. It only covers that sample and identity. New-file creation, files with different audit rules and other accounts may have different coverage. Only ordinary directories on fixed local drives are supported.
+
 ## Monitor and configure
 
-Use `--once` for two samples or `--diagnose` to check Security log access and loopback TCP counters. Default notifications cover more than 200 MB received in 60 seconds, more than 500 MB received today per tool, or at least 30 distinct write paths in 60 seconds. Edit the numbers in `提醒设置.json` and restart. A connection or file event alone does not establish a download.
+Use `--once` for two samples or `--diagnose` to check Security log access and loopback TCP counters. Default notifications cover more than 200 MB received in 60 seconds, more than 500 MB received today per tool, or at least 30 distinct write paths in 60 seconds for one process instance. Edit the numbers in `提醒设置.json` and restart. A connection or file event alone does not establish a download.
 
 Set absolute paths in the allowed and sensitive arrays of `rules.example.json`. The launcher loads this file. An empty allowed list disables out-of-scope classification. Windows file events require an audit policy and auditing entries on the target paths. No audit policy is changed by the monitor.
 
@@ -34,8 +57,14 @@ Replace the sample URL with an actual HTTPS file. Use a local cache and a daily 
 
 The managed flow hands a copy to a new isolated child. It cannot intercept downloads from other running applications.
 
-## Alpha.14 monitoring
+## Interpreting alerts
+
+Core counts writes separately for each tool, PID and process creation time. Two instances writing 15 paths each do not trigger the default 30-path threshold. A write alert shows only the measured bytes for that process. A traffic alert aggregates measured connections for the tool, including loopback. The two alerts have independent 120-second cooldowns. One MB is 1,000,000 bytes. A total of 200,000,001 bytes displays as 200.000001 MB.
+
+Use `--only-exe MyAgent.exe` to monitor directly matched instances of that executable alone. Other child programs are excluded. Repeat the option to select more names. It cannot be combined with `--watch-exe`. An independent directory watcher still reports new names without attributing them to an application.
+
+## Connections and sensitive paths
 
 Run `--watch-exe MyAgent.exe --net` for a TCP snapshot, or type `net` while monitoring. Repeat `--watch-exe` to add executable names. Names alone do not prove identity. Shared editor extensions may be indistinguishable. The snapshot shows IPs, ports and byte deltas without DNS lookups.
 
-Sensitive presets match event paths, including .env files, .npmrc and .git-credentials under the user profile, and common per-user credential locations. Known cross-tool login file alerts include the process ID and a relative path. The standalone --net snapshot skips Security log queries. Cross-tool read alerts are based on event metadata. Set `"sensitive_presets": false` in the loaded rules to disable these presets. Presets apply to monitoring only. Short-lived processes and bursts over 256 events per poll may be missed.
+Sensitive presets match event paths, including .env files, .npmrc and .git-credentials under the user profile, and common per-user credential locations. Known cross-tool login file alerts include the process ID and a relative path. The standalone --net snapshot skips Security log queries. Cross-tool read alerts are based on event metadata. Set `"sensitive_presets": false` in the loaded rules to disable these presets. Presets apply to monitoring only. During a 60-second group, repeated hits on the same path are suppressed. Distinct targets within a preset are counted without displaying their full paths. Each group is bounded to 256 target summaries. Short-lived processes and bursts over 256 events per poll may be missed.

@@ -27,7 +27,7 @@ extern "system"{
 }
 pub struct Bitmap(H);
 impl Drop for Bitmap{fn drop(&mut self){unsafe{DeleteObject(self.0);}}}
-pub unsafe fn draw(win:H,w:i32,h:i32,text:&str,trend:&[u64])->Option<Bitmap>{
+pub unsafe fn draw(win:H,w:i32,h:i32,event:&super::event::Event,trend:&[u64])->Option<Bitmap>{
  let screen=GetDC(win);
  let dc=CreateCompatibleDC(screen);
  let bmp=CreateCompatibleBitmap(screen,w*3,h*3);
@@ -53,29 +53,12 @@ pub unsafe fn draw(win:H,w:i32,h:i32,text:&str,trend:&[u64])->Option<Bitmap>{
  };
  SetBkMode(dc,1);
  rect([0,0,w,h],0xffffff);
- let mut fields=text.split(" · ");
- let name=fields.next().unwrap_or("AI Guard");
- let parts:Vec<_>=fields.collect();
- let find=|prefix:&str|parts.iter().find_map(|p|p.strip_prefix(prefix));
- let cap=find("超过 ");
- let (tag,line,sub)=if matches!(parts.first(),Some(&"跨工具读取"|&"敏感路径访问")){
-  (parts[0],parts.get(1).unwrap_or(&"").to_string(),format!("{} · Windows 4663",parts.get(2).unwrap_or(&"")))
- }else if let Some(n)=find("60 秒内记录到 "){
-  let count=n.split_whitespace().next().unwrap_or("0");
-  let mut line=find("已测接收 ").map(|s|{
-   let mb=s.strip_suffix(" MB").and_then(|v|v.parse::<f64>().ok()).unwrap_or(0.);
-   if mb>=1.{format!("60 秒接收 {:.0} MB",mb.round())}else{format!("60 秒接收 {s}")}
-  }).unwrap_or_else(||"未观察到接收流量".into());
-  if let Some(v)=cap{line.push_str(&format!("，阈值 {v}"))}
-  (parts[0].split('，').next().unwrap(),line,if count=="0"{"未记录到写入路径".into()}else{format!("写入 {count} 个路径")})
- }else if let Some(n)=find("当日已测接收 "){
-  ("当日流量超限",format!("当日接收 {n}"),format!("提醒阈值 {}",cap.unwrap_or("未知")))
- }else if let Some(n)=find("60 秒内新增 "){
-  ("批量新增",format!("60 秒内新增 {n}"),"来源程序未知".into())
- }else{("下载监测",parts.join(" · "),String::new())};
+ let name=&event.source;
+ let tag=event.tag();
+ let (line,sub)=event.lines();
  let single=0x8020;
  let title_end=(16+label(name,[16,12,199,36],15,700,0x172615,single)).min(199);
- label(tag,[title_end+15,15,w-32,36],11,600,if tag=="跨工具读取"{0x2633c0}else{0x397350},single);
+ label(tag,[title_end+15,15,w-32,36],11,600,if matches!(event.kind,super::event::Kind::Sensitive{cross:true,..}|super::event::Kind::MonitorError(_)){0x2633c0}else{0x397350},single);
  label("×",[w-34,6,w-6,30],18,400,0x879085,1);
  let plot=trend.len()>1&&trend.iter().any(|n|*n>0)&&label(&line,[0,0,0,0],12,400,0x374136,0x400)<=188;
  label(&line,[16,39,if plot{207}else{w-12},61],12,400,0x374136,single);

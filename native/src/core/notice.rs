@@ -1,3 +1,4 @@
+use super::event::Event;
 use std::{sync::mpsc,thread,time::{Duration,Instant}};
 #[link(name="user32")]
 extern "system" {
@@ -11,10 +12,10 @@ extern "system" {
  fn DispatchMessageW(msg:*const usize)->isize;
 }
 // A non-activating popup on a dedicated message thread. Never wait on the sampler.
-pub fn popup(text:&str,seconds:u64)->bool {chart(text,seconds,&[])}
-pub fn chart(text:&str,seconds:u64,trend:&[u64])->bool {
+pub fn popup(text:&Event,seconds:u64)->bool {chart(text,seconds,&[])}
+pub fn chart(text:&Event,seconds:u64,trend:&[u64])->bool {
  let wide=|s:&str|s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
- let title=wide(&format!("\r\nAI Guard    /    下载提醒\r\n\r\n{text}"));
+ let title=wide(&format!("\r\nAI Guard    /    活动提醒\r\n\r\n{text}"));
  let mut area=[0;4];
  unsafe{
   if SystemParametersInfoW(48,0,area.as_mut_ptr(),0)==0{return false}
@@ -37,8 +38,8 @@ pub fn chart(text:&str,seconds:u64,trend:&[u64])->bool {
   shown
  }
 }
-pub fn worker()->mpsc::SyncSender<(Vec<u64>,String)>{
- let (tx,rx)=mpsc::sync_channel::<(Vec<u64>,String)>(32);
+pub fn worker()->mpsc::SyncSender<(Vec<u64>,Event)>{
+ let (tx,rx)=mpsc::sync_channel::<(Vec<u64>,Event)>(32);
  thread::spawn(move||for (trend,text) in rx{
   if !chart(&text,4,&trend){eprintln!("桌面通知不可用，请查看控制台")}
  });

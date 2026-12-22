@@ -1,93 +1,235 @@
-use std::{collections::{HashMap,HashSet,VecDeque},hash::{DefaultHasher,Hash,Hasher},fs,io,path::PathBuf};
+use std::{
+ collections::{HashMap,HashSet,VecDeque},
+ hash::{DefaultHasher,Hash,Hasher},fs,io,path::PathBuf
+};
+
+use super::event::{Event,Kind};
+const MB:u64=1_000_000;
+const MAX_WINDOWS:usize=1024;
+const MAX_PATHS:usize=4096;
+const MAX_TOTAL_PATHS:usize=65536;
 fn id(s:impl Hash)->u64{let mut h=DefaultHasher::new();s.hash(&mut h);h.finish()}
+
+// Keep the final byte visible even at a threshold such as 200 MB + 1 B.
+pub(super) fn format_bytes(n:u64)->String{
+ if n<MB{return format!("{n} B")}
+ let whole=n/MB;
+ if n%MB==0{return format!("{whole} MB")}
+ let fraction=format!("{:06}",n%MB);
+ format!("{whole}.{} MB",fraction.trim_end_matches('0'))
+}
+fn recent(t:u64,s:u64,length:u64)->bool{t.checked_sub(s).is_some_and(|age|age<length)}
+
 #[derive(Default)]
 struct Window{
- files:HashMap<u64,u64>,rx:VecDeque<(u64,u64)>,last:Option<(u64,u8)>
+ files:HashMap<u64,u64>,
+ rx:VecDeque<(u64,u64)>,
+ last:Option<u64>
 }
 impl Window{
- fn write(&mut self,t:u64,k:u64){
- if self.files.len()<4096 || self.files.contains_key(&k){self.files.insert(k,t);}
+ fn write(&mut self,t:u64,k:u64,room:bool)->bool{
+  // Security events can arrive newest-first. An older event must not shorten a path's lifetime.
+  if let Some(previous)=self.files.get_mut(&k){*previous=(*previous).max(t);return true}
+  if !room || self.files.len()>=MAX_PATHS{return false}
+  self.files.insert(k,t);
+  true
  }
- fn check(&mut self,t:u64,count:usize,mb:u64)->Option<String>{
- self.files.retain(|_,s|s.saturating_add(60)>t);
- self.rx.retain(|(s,_)|s+60>t);
- let bytes=self.rx.iter().fold(0u64,|a,x|a.saturating_add(x.1));
- let n=self.files.len();
- let flags=(n>=count) as u8 | (((mb>0 && bytes>mb.saturating_mul(1000000)) as u8)<<1);
- if flags==0{return None}
- let mask=if flags&1!=0 && bytes>0{flags|4}else{flags};
- if let Some((at,seen))=self.last{
- if t<at+120 && mask & !seen==0{return None}
+ fn add(&mut self,t:u64,n:u64){
+  // All measured connections in a second share a bucket, including genuine zero deltas.
+  if let Some((s,bytes))=self.rx.back_mut(){
+   if *s==t{*bytes=bytes.saturating_add(n);return}
+   if *s>t{self.rx.clear()}
+  }
+  while self.rx.front().is_some_and(|&(s,_)|!recent(t,s,60)){self.rx.pop_front();}
+  self.rx.push_back((t,n));
  }
- self.last=Some((t,mask));
- let reason=if mask&4!=0{"疑似批量下载"}else if mask&1!=0{"批量写入，下载未确认"}else{"大量接收"};
- let rx=if bytes>0{format!("已测接收 {:.3} MB",bytes as f64/1e6)}else{"未观察到接收量".into()};
- let limit=if flags&2!=0{format!(" · 超过 {mb} MB")}else{String::new()};
- Some(format!("{reason}{limit} · 60 秒内记录到 {n} 个不同写入路径 · {rx}"))
+ fn total(&self)->Option<u64>{
+  self.rx.iter().map(|&(_,n)|n).reduce(u64::saturating_add)
  }
+ fn expire(&mut self,t:u64){
+  self.files.retain(|_,s|recent(t,*s,60));
+  if self.files.capacity()>128.max(4*self.files.len()){self.files.shrink_to_fit()}
+  self.rx.retain(|&(s,_)|recent(t,s,60));
+  if self.last.is_some_and(|s|!recent(t,s,120)){self.last=None}
+ }
+ fn due(&mut self,t:u64)->bool{
+  if self.last.is_some(){return false}
+  self.last=Some(t);
+  true
+ }
+ fn active(&self)->bool{!self.files.is_empty()||!self.rx.is_empty()||self.last.is_some()}
 }
+fn window<K:Hash+Eq>(table:&mut HashMap<K,Window>,key:K)->Option<&mut Window>{
+ if table.len()>=MAX_WINDOWS{return table.get_mut(&key)}
+ Some(table.entry(key).or_default())
+}
+
 #[derive(Default)]
 pub struct Bursts{
- tools:HashMap<String,Window>,dir:Option<(PathBuf,HashSet<u64>,Window)>
+ tools:HashMap<String,Window>,
+ // A tool can own several independent workers. PID alone is reusable.
+ processes:HashMap<(String,u32,u64),Window>,
+ paths:usize,
+ dir:Option<(PathBuf,HashSet<u64>,Window)>,
+ last_warning:Option<u64>
 }
 impl Bursts{
+ fn full(&mut self,t:u64){
+  if !self.last_warning.is_some_and(|s|recent(t,s,120)){
+   eprintln!("60 秒统计达到容量上限，部分进程或路径可能未计入");
+   self.last_warning=Some(t);
+  }
+ }
  pub fn receive(&mut self,t:u64,tool:&str,n:u64){
- if n>0{self.tools.entry(tool.into()).or_default().rx.push_back((t,n))}
+  if let Some(w)=window(&mut self.tools,tool.to_owned()){w.add(t,n)}else{self.full(t)}
+ }
+ pub fn measured(&mut self,t:u64,tool:&str,pid:u32,born:f64,n:u64){
+  self.receive(t,tool,n);
+  let key=(tool.to_owned(),pid,born.to_bits());
+  if let Some(w)=window(&mut self.processes,key){w.add(t,n)}else{self.full(t)}
  }
  pub fn audit(&mut self,t:u64,hit:&serde_json::Value){
- if hit[8]!=true{return}
- if let (Some(tool),Some(path),Some(age))=(hit[2].as_str(),hit[5].as_str(),hit[4].as_f64()){
- if (0.0..60.0).contains(&age){self.tools.entry(tool.into()).or_default().write(t.saturating_sub(age as u64),id(path.to_lowercase()));}
- }
+  if hit[8]!=true{return}
+  let (Some(pid),Some(born),Some(tool),Some(age),Some(path))=
+   (hit[0].as_u64().and_then(|n|u32::try_from(n).ok()),hit[1].as_f64(),hit[2].as_str(),hit[4].as_f64(),hit[5].as_str()) else{return};
+  if !(0.0..60.0).contains(&age){return}
+  let key=(tool.to_owned(),pid,born.to_bits());
+  let Some(w)=window(&mut self.processes,key) else{return self.full(t)};
+  let before=w.files.len();
+  let path=path.trim_start_matches(r"\\?\").replace('/',r"\").to_lowercase();
+  if !w.write(t.saturating_sub(age as u64),id(path),self.paths<MAX_TOTAL_PATHS){return self.full(t)}
+  self.paths+=w.files.len()-before;
  }
  pub fn watch(&mut self,path:PathBuf)->io::Result<()>{
- self.dir=Some((path.clone(),snapshot(&path)?,Window::default()));Ok(())
+  self.dir=Some((path.clone(),snapshot(&path)?,Window::default()));Ok(())
  }
- pub fn poll(&mut self,t:u64,count:usize,mb:u64)->Vec<String>{
- let mut out=Vec::new();
- self.tools.retain(|tool,w|{
- if let Some(msg)=w.check(t,count,mb){out.push(format!("{tool} · {msg}"))}
- !w.files.is_empty()||!w.rx.is_empty()||w.last.is_some_and(|x|x.0+120>t)
- });
- if let Some((path,old,w))=&mut self.dir{
- match snapshot(path){
- Ok(new)=>{
- for k in new.difference(old){w.write(t,*k)}
- *old=new;
- if w.check(t,count,0).is_some(){out.push(format!("{} · 60 秒内新增 {} 个不同文件名 · 来源程序未知",path.display(),w.files.len()))}
- }
- Err(e)=>{out.push(format!("目录监测停止 · {e}"));self.dir=None}
- }
- }
- out
+ pub fn poll(&mut self,t:u64,count:usize,mb:u64)->Vec<Event>{
+  let mut out=Vec::new();
+  let mut paths=0;
+  self.processes.retain(|(tool,pid,_),w|{
+   w.expire(t);
+   let n=w.files.len();
+   paths+=n;
+   if n>=count && count!=0 && w.due(t){
+    out.push(Event::new(tool,Kind::Writes{pid:*pid,paths:n,received:w.total()}));
+   }
+   w.active()
+  });
+  self.paths=paths;
+  self.tools.retain(|tool,w|{
+   w.expire(t);
+   if let Some(bytes)=w.total(){
+    if mb>0 && bytes>mb.saturating_mul(MB) && w.due(t){
+     out.push(Event::new(tool,Kind::Minute{bytes,limit:mb}));
+    }
+   }
+   w.active()
+  });
+  if let Some((path,old,w))=&mut self.dir{
+   match snapshot(path){
+    Ok(new)=>{
+     w.expire(t);
+     for k in new.difference(old){w.write(t,*k,true);}
+     *old=new;
+     if w.files.len()>=count && count!=0 && w.due(t){
+      out.push(Event::new(path.display().to_string(),Kind::NewNames{count:w.files.len()}))
+     }
+    }
+    Err(e)=>{out.push(Event::new("目录监测停止",Kind::MonitorError(e.to_string())));self.dir=None}
+   }
+  }
+  out
  }
 }
 fn snapshot(path:&PathBuf)->io::Result<HashSet<u64>>{
  let mut set=HashSet::new();
  for (i,item) in fs::read_dir(path)?.enumerate(){
- if i>=4096{return Err(io::Error::other("目录超过 4096 项，请选择较小目录"))}
- let f=item?;
- if f.file_type()?.is_file(){set.insert(id(f.file_name()));}
+  if i>=MAX_PATHS{return Err(io::Error::other("目录超过 4096 项，请选择较小目录"))}
+  let f=item?;
+  if f.file_type()?.is_file(){set.insert(id(f.file_name()));}
  }
  Ok(set)
 }
+
 #[cfg(test)]
 mod tests{
  use super::*;
- #[test] fn correlation(){
- let mut b=Bursts::default();
- for i in 0..60{b.audit(100,&serde_json::json!([1,1,"A","",0,format!("file{}",i%30),"","",true]))}
- b.receive(100,"B",1);
- assert!(b.poll(100,30,500)[0].contains("下载未确认"));
- b.receive(101,"A",400000);
- b.receive(101,"A",600000);
- let msgs=b.poll(101,30,1);
- assert!(msgs[0].contains("疑似批量下载")&&msgs[0].contains("30 个")&&msgs[0].contains("1.000"));
- assert!(b.poll(102,30,1).is_empty());
- assert!(b.poll(161,30,1).is_empty());
- b.receive(225,"A",1000000);
- assert!(b.poll(225,30,1).is_empty());
- b.receive(225,"A",1);
- assert!(b.poll(225,30,1)[0].contains("大量接收"));
+ use serde_json::json;
+
+ fn writes(b:&mut Bursts,t:u64,pid:u32,born:f64,indices:std::ops::Range<u32>){
+  for n in indices{b.audit(t,&json!([pid,born,"A","",0,format!("file{n}"),"","",true]))}
+ }
+ #[test] fn separate_processes_and_reused_pid(){
+  let mut b=Bursts::default();
+  writes(&mut b,100,7,1.,0..15);
+  writes(&mut b,100,8,1.,15..30);
+  writes(&mut b,100,7,2.,15..30);
+  b.measured(100,"A",8,1.,2);
+  b.measured(100,"A",7,2.,3);
+  b.measured(100,"B",7,1.,4);
+  b.receive(100,"A",500);
+  assert!(b.poll(100,30,200).is_empty());
+  writes(&mut b,101,7,1.,0..30);
+  assert_eq!(b.poll(101,30,200),[Event::new("A",Kind::Writes{pid:7,paths:30,received:None})]);
+ }
+ #[test] fn measured_zero_one_and_missing(){
+  for (bytes,expected) in [(Some(0),"已测接收 0 B"),(Some(1),"已测接收 1 B"),(None,"接收量未知")]{
+   let mut b=Bursts::default();
+   if let Some(n)=bytes{b.measured(100,"A",7,1.,n)}
+   writes(&mut b,100,7,1.,0..30);
+   let msgs=b.poll(100,30,200);
+   assert_eq!(msgs.len(),1);
+   assert!(msgs[0].to_string().ends_with(expected)&&!msgs[0].to_string().contains("下载"));
+  }
+ }
+ #[test] fn independent_tool_threshold_and_cooldown(){
+  let mut b=Bursts::default();
+  writes(&mut b,100,7,1.,0..30);
+  b.measured(100,"A",7,1.,80*MB);
+  b.measured(100,"A",8,1.,120*MB);
+  let msgs=b.poll(100,30,200);
+  assert_eq!(msgs,[Event::new("A",Kind::Writes{pid:7,paths:30,received:Some(80*MB)})]);
+  b.measured(101,"A",8,1.,1);
+  assert_eq!(b.poll(101,30,200),[Event::new("A",Kind::Minute{bytes:200*MB+1,limit:200})]);
+  assert!(b.poll(102,30,200).is_empty());
+  b.receive(220,"A",201*MB);
+  assert!(b.poll(220,30,200).is_empty());
+  assert_eq!(b.poll(221,30,200).len(),1);
+ }
+ #[test] fn write_and_traffic_together(){
+  let mut b=Bursts::default();
+  b.measured(100,"A",8,1.,200*MB+1);
+  writes(&mut b,100,7,1.,0..30);
+  let msgs=b.poll(100,30,200);
+  assert_eq!(msgs.len(),2);
+  assert!(msgs.iter().any(|s|matches!(s.kind,Kind::Writes{pid:7,received:None,..})));
+  assert!(msgs.iter().any(|s|matches!(s.kind,Kind::Minute{..})));
+ }
+ #[test] fn expiry_and_out_of_order_audit(){
+  let mut b=Bursts::default();
+  b.measured(100,"A",7,1.,42);
+  writes(&mut b,101,7,1.,0..1);
+  b.audit(101,&json!([7,1,"A","",11,"FILE0","","",true]));
+  b.audit(101,&json!([7,1,"A","",0,"file1","","",false]));
+  b.audit(101,&json!([7,1,"A","",60,"file2","","",true]));
+  assert!(b.poll(101,2,1).is_empty());
+  writes(&mut b,160,7,1.,1..2);
+  assert!(b.poll(160,2,1)[0].to_string().ends_with("接收量未知"));
+  assert!(b.poll(280,2,1).is_empty());
+  assert!(b.processes.is_empty()&&b.tools.is_empty()&&b.paths==0);
+ }
+ #[test] fn bounded_history(){
+  let mut b=Bursts::default();
+  for t in 0..200{
+   b.measured(t,"A",0,1.,5);
+   b.measured(t,"A",0,1.,0);
+  }
+  assert_eq!(b.tools["A"].rx.len(),60);
+  assert_eq!(b.tools["A"].total(),Some(300));
+  for pid in 0..=MAX_WINDOWS as u32{b.measured(200,"A",pid,1.,1)}
+  assert_eq!(b.processes.len(),MAX_WINDOWS);
+  assert_eq!(b.tools["A"].total(),Some(295+MAX_WINDOWS as u64+1));
+  writes(&mut b,200,0,1.,0..MAX_PATHS as u32+1);
+  assert_eq!(b.paths,MAX_PATHS);
  }
 }

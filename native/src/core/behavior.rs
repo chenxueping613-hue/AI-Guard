@@ -109,7 +109,7 @@ impl Watch{
   if bytes<10*MB || self.downloads.len()>=1024{return false}
   let t=self.tick();
   if self.downloads.insert((tool.into(),host.into(),port,bytes),t).is_some(){
-   println!("{tool} · 10 分钟内同端点重复接收相同字节数 {bytes}，疑似重复下载");return true
+   println!("{tool} · 10 分钟内同端点重复接收相同字节数 {bytes}，内容是否相同未知");return true
   }
   false
  }
@@ -131,9 +131,12 @@ impl Watch{
   if crossed{self.daily.insert(p.tool.clone());}
   crossed
  }
- pub fn notices(&mut self)->Vec<String>{
+ pub fn notices(&mut self)->Vec<super::event::Event>{
   let limit=self.limit;
-  std::mem::take(&mut self.daily).into_iter().map(|tool|format!("{tool} · 当日已测接收 {:.3} MB · 超过 {limit} MB",self.totals[&tool] as f64/1e6)).collect()
+  std::mem::take(&mut self.daily).into_iter().map(|tool|{
+   let bytes=self.totals[&tool];
+   super::event::Event::new(tool,super::event::Kind::Daily{bytes,limit})
+  }).collect()
  }
  pub fn restore(&mut self,path:&std::path::Path)->std::io::Result<()>{
   self.day(date());

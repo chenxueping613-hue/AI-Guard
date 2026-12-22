@@ -12,3 +12,21 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
+  core:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Rust Core and Windows integration
+        working-directory: native
+        run: cargo test --release --locked --no-default-features --lib --bin ai-guard-core --no-fail-fast
+      - name: Build and verify the portable Core ZIP
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'AI Guard Core'
+          $zip = "$stage.zip"
+          & ./native/build.ps1 -CoreOnly -OutputDir $stage | Out-Null
+          Compress-Archive -Path "$stage\*" -DestinationPath $zip
+          & ./native/verify-core-package.ps1 -ZipPath $zip -ExtractTo "$stage extracted"

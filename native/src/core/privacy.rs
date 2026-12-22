@@ -26,44 +26,65 @@ fn category(path:&str,home:&str)->Option<(&'static str,&'static str)>{
         }
     }
 }
-fn classify(path:&str,home:&str,tool:&str,read:bool)->Option<String>{
-    let (owner,name)=category(path,home)?;
-    let kind=if read && !owner.is_empty() && !owner.eq_ignore_ascii_case(tool){
-        "跨工具读取"
-    }else{"敏感路径访问"};
-    Some(format!("{kind} · {name}"))
+fn classify(path:&str,home:&str,tool:&str,read:bool)->Option<Value>{
+    let (owner,target)=category(path,home)?;
+    let cross=read && !owner.is_empty() && !owner.eq_ignore_ascii_case(tool);
+    Some(serde_json::json!({"target":target,"cross":cross}))
 }
-pub fn preset(path:&str,tool:&str,read:bool)->Option<String>{
+pub fn preset(path:&str,tool:&str,read:bool)->Option<Value>{
     static HOME:OnceLock<String>=OnceLock::new();
     let home=HOME.get_or_init(||std::env::var("USERPROFILE").unwrap_or_default().replace('/',"\\").to_lowercase());
     classify(path,home,tool,read)
 }
 
+// Target identity is local to this process. Only the category and count leave this module.
+use super::event::{Event,Kind};
+use std::collections::HashSet;
+use std::hash::{BuildHasher,RandomState};
+#[derive(Debug,Hash,Clone,Eq,PartialEq)]
+struct Key{tool:String,pid:u32,born:u64,cross:bool,target:String}
+struct Group{start:Instant,paths:HashSet<u64>}
 #[derive(Default)]
-pub struct Alerts(HashMap<String,Instant>);
+pub struct Alerts{
+    entries:HashMap<Key,Group>,
+    ids:RandomState,
+    warned:bool,
+}
 impl Alerts{
-    pub fn collect(&mut self,hits:&[Value])->Vec<String>{
-        let now=Instant::now();
-        self.0.retain(|_,t|now.duration_since(*t)<Duration::from_secs(60));
-        let mut out=Vec::new();
+    pub fn collect(&mut self,hits:&[Value])->Vec<Event>{
+        self.collect_at(hits,Instant::now())
+    }
+    fn collect_at(&mut self,hits:&[Value],now:Instant)->Vec<Event>{
+        self.entries.retain(|_,g|now.saturating_duration_since(g.start)<Duration::from_secs(60));
+        let mut changed=Vec::new();
+        let mut full=false;
         for hit in hits{
-            if let (Some(tool),Some(reason))=(hit[2].as_str(),hit[9].as_str()){
-                let key=format!("{tool} · {reason} · PID {}",hit[0]);
-                if !self.0.contains_key(&key) && self.0.len()<1024{
-                    self.0.insert(key.clone(),now);
-                    out.push(key);
-                }
-            }
+            let (Some(tool),Some(pid),Some(born),Some(path),Some(target),Some(cross))=(
+                hit[2].as_str(),hit[0].as_u64().and_then(|n|u32::try_from(n).ok()),
+                hit[1].as_f64(),hit[5].as_str(),hit[9]["target"].as_str(),hit[9]["cross"].as_bool()
+            ) else{continue};
+            if hit[6]!="访问 4663"{continue}
+            let key=Key{tool:tool.into(),pid,born:born.to_bits(),cross,target:target.into()};
+            if self.entries.len()>=1024 && !self.entries.contains_key(&key){full=true;continue}
+            let group=self.entries.entry(key.clone()).or_insert_with(||Group{start:now,paths:HashSet::new()});
+            let id=self.ids.hash_one(path.trim_start_matches(r"\\?\").replace('/',r"\").to_lowercase());
+            if group.paths.len()>=256 && !group.paths.contains(&id){full=true;continue}
+            if group.paths.insert(id) && !changed.contains(&key){changed.push(key)}
         }
-        out
+        if full && !self.warned {eprintln!("敏感目标统计达到容量上限，部分提醒可能不完整")}
+        self.warned=full;
+        changed.into_iter().map(|key|{
+            let targets=self.entries[&key].paths.len();
+            Event::new(key.tool,Kind::Sensitive{pid:key.pid,cross:key.cross,target:key.target,targets})
+        }).collect()
     }
 }
 #[test] fn scope_and_owner(){
     let home=r"c:\users\demo";
     let path=r"c:\users\demo\.codex\auth.json";
-    assert!(classify(path,home,"Claude",true).unwrap().starts_with("跨工具读取"));
+    assert_eq!(classify(path,home,"Claude",true).unwrap()["cross"],true);
     for (tool,read) in [("Codex",true),("Claude",false)]{
-        assert!(classify(path,home,tool,read).unwrap().starts_with("敏感路径访问"));
+        assert_eq!(classify(path,home,tool,read).unwrap()["cross"],false);
     }
     for p in [r"c:\users\demo2\.ssh\key",r"c:\users\demo\.ssh-old\key",r"d:\repo\.env.example"]{
         assert!(category(p,home).is_none());
@@ -74,9 +95,20 @@ impl Alerts{
 }
 #[test] fn alert_redaction(){
     let mut a=Alerts::default();
-    let row=serde_json::json!([12,0,"A","",0,"private",null,null,false,"敏感路径访问 · .env"]);
-    let out=a.collect(&[row.clone(),row.clone()]);
+    let row=|pid:u32,born:f64,path:&str|serde_json::json!([pid,born,"A","",0,path,"访问 4663","0x1",false,{"target":".env","cross":false}]);
+    let now=Instant::now();
+    let x=row(12,1.,r"D:\private\.env");
+    let y=row(12,1.,r"D:\another\.env");
+    let out=a.collect_at(&[x.clone(),x.clone(),y.clone()],now);
     assert_eq!(out.len(),1);
-    assert!(!out[0].contains("private"));
-    assert!(a.collect(&[row]).is_empty());
+    assert_eq!(out[0].to_string(),"A · 敏感路径访问 · .env · PID 12 · 累计 2 个目标");
+    assert!(a.collect_at(&[row(12,1.,"D:/PRIVATE/.env"),y],now).is_empty());
+    assert_eq!(a.collect_at(&[row(13,1.,"other"),row(12,2.,"other")],now).len(),2);
+    let more=a.collect_at(&[row(12,1.,"D:/other/.env")],now+Duration::from_secs(59));
+    assert_eq!(more[0].lines().1,"PID 12 · 4663 · 累计 3 个目标");
+    let out=a.collect_at(&[x.clone()],now+Duration::from_secs(60));
+    assert_eq!(out[0].to_string(),"A · 敏感路径访问 · .env · PID 12");
+    let mut denied=x;
+    denied[6]=serde_json::json!("拒绝 4656");
+    assert!(Alerts::default().collect(&[denied]).is_empty());
 }
