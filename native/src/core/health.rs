@@ -54,6 +54,7 @@ pub struct Health {
     log: String,
     scanned: usize,
     saturated: bool,
+    backlog_since: Option<Instant>,
     gap: bool,
     policy: Option<(Instant, &'static str)>,
     summary: String,
@@ -65,7 +66,16 @@ impl Health {
     pub fn success(&mut self, rules: &Value, scan: &audit::PollStatus) {
         self.scanned = scan.scanned;
         self.saturated = scan.saturated;
-        self.gap |= scan.saturated;
+        // The extra lookahead record stays on the next page. A full page
+        // alone is not evidence of a permanent gap.
+        if self.backlog_since.is_some_and(|t| t.elapsed() >= Duration::from_secs(20)) {
+            self.gap = true;
+        }
+        if scan.saturated {
+            self.backlog_since.get_or_insert_with(Instant::now);
+        } else {
+            self.backlog_since = None;
+        }
         self.log = "可读取".into();
         // Never retain event paths. Track only roots explicitly configured by the user.
         for (tool, path, read, write) in &scan.observed {
@@ -168,7 +178,7 @@ impl Health {
         };
         let mut summary=format!("工具 · {names}\n安全日志 · {log} · 文件系统成功审核 · {policy}\n目录观测（本次会话，按工具与允许目录）· {groups}");
         if self.saturated {
-            summary.push_str("\n本轮达到 256 条扫描上限，记录可能不完整")
+            summary.push_str("\n本轮仍有审核记录待处理，将在下一轮继续，过期记录可能遗漏")
         }
         if self.gap {
             summary.push_str("\n本次会话有审核缺口或可能遗漏，未见事件不能排除访问")
@@ -302,7 +312,7 @@ pub fn probe(folder: &str) -> io::Result<()> {
         thread::sleep(Duration::from_millis(250));
         let (_, scan) = audit::poll_status(&mut last, std::slice::from_ref(&proc), &rules, since)?;
         if scan.saturated {
-            println!("达到 256 条扫描上限，记录可能不完整")
+            println!("仍有审核记录待处理，将在下一轮继续，过期记录可能遗漏")
         }
         for (_, target, read, write) in &scan.observed {
             if audit::in_root(target, &path.to_string_lossy())
@@ -342,7 +352,7 @@ mod tests {
         let rules = json!({"allowed":["D:/project"],"tools":{"Demo":{"allowed":["D:/Other"]}}});
         let mut h = Health::default();
         let mut scan = audit::PollStatus {
-            scanned: 256,
+            scanned: 1024,
             saturated: true,
             observed: vec![
                 ("Demo".into(), "D:/project/a".into(), true, true),
@@ -350,7 +360,13 @@ mod tests {
             ],
         };
         h.success(&rules, &scan);
-        assert!(h.seen.is_empty() && h.gap);
+        assert!(h.seen.is_empty() && h.saturated && !h.gap);
+        scan.saturated=false;
+        h.success(&rules,&scan);
+        assert!(!h.saturated && !h.gap && h.backlog_since.is_none());
+        h.backlog_since = Some(Instant::now()-Duration::from_secs(21));
+        h.success(&rules,&scan);
+        assert!(h.gap);
         scan.observed = vec![("Demo".into(), "D:/other/x".into(), true, false)];
         h.success(&rules, &scan);
         assert_eq!(h.seen.values().next().unwrap().text(), "仅见读位");

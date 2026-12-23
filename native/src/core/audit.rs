@@ -61,7 +61,12 @@ fn event_id(xml:&str)->Option<u32>{
  let (_,body)=tail.split_once('>')?;
  body.split_once("</EventID>")?.0.trim().parse().ok()
 }
-const POLL_LIMIT:usize=256;
+// Bound one monitoring tick without skipping the older part of a burst.
+const POLL_LIMIT:usize=1024;
+const FORWARD_CHANNEL:u32=0x101; // EvtQueryChannelPath | EvtQueryForwardDirection
+fn query_after(last:u64)->String{
+ format!("*[System[(EventID=4663 or (EventID=4656 and band(Keywords,4503599627370496))) and EventRecordID>{last} and TimeCreated[timediff(@SystemTime)<=20000]]]")
+}
 #[derive(Default)]
 pub struct PollStatus{
  pub scanned:usize,
@@ -69,13 +74,23 @@ pub struct PollStatus{
  // Attributed 4663 events for this poll only, including ordinary in-scope reads.
  pub observed:Vec<(String,String,bool,bool)>,
 }
-impl PollStatus{
- fn scan(&mut self,id:Option<u64>,prev:u64)->bool{
-  if id.is_some_and(|id|id<=prev){return false}
-  self.scanned+=1;
-  self.saturated=self.scanned>=POLL_LIMIT;
-  true
+// Commit only after a complete successful page. The extra lookahead record
+// is deliberately NOT committed; the next query starts strictly after last.
+fn page(last:&mut u64,mut next:impl FnMut()->io::Result<Option<String>>,
+        mut visit:impl FnMut(u64,&str,&mut PollStatus))->io::Result<PollStatus>{
+ let mut status=PollStatus::default();
+ let mut cursor=*last;
+ while let Some(xml)=next()?{
+  let id=xml.split_once("<EventRecordID>").and_then(|(_,r)|r.split('<').next()?.trim().parse::<u64>().ok())
+   .ok_or_else(||io::Error::new(io::ErrorKind::InvalidData,"缺少审核记录号"))?;
+  if id<=cursor{return Err(io::Error::new(io::ErrorKind::InvalidData,"审核记录号未递增"))}
+  if status.scanned==POLL_LIMIT{status.saturated=true;break}
+  status.scanned+=1;
+  visit(id,&xml,&mut status);
+  cursor=id;
  }
+ *last=cursor;
+ Ok(status)
 }
 #[cfg(test)]
 fn parse(xml:&str,procs:&[Process],rules:&Value,since:f64)->Option<Value>{
@@ -118,50 +133,55 @@ pub fn poll(last:&mut u64,procs:&[Process],rules:&Value,since:f64)->io::Result<V
 }
 pub fn poll_status(last:&mut u64,procs:&[Process],rules:&Value,since:f64)->io::Result<(Vec<Value>,PollStatus)>{
  let wide=|s:&str|s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
- let query=wide("*[System[(EventID=4663 or (EventID=4656 and band(Keywords,4503599627370496))) and TimeCreated[timediff(@SystemTime)<=20000]]]");
+ let query=wide(&query_after(*last));
  let mut hits=Vec::new();
- let mut status=PollStatus::default();
- unsafe{
-  let h=EvtQuery(0,wide("Security").as_ptr(),query.as_ptr(),0x201);
+ let status=unsafe{
+  let h=EvtQuery(0,wide("Security").as_ptr(),query.as_ptr(),FORWARD_CHANNEL);
   if h==0{return Err(io::Error::last_os_error())}
   let q=Owned(h);
   let mut buf=vec![0u16;32768];
-  let prev=*last;
-  let mut newest=prev;
-  for _ in 0..POLL_LIMIT {
+  page(last,||{
    let (mut raw,mut count,mut used)=(0,0,0);
    if EvtNext(q.0,1,&mut raw,100,0,&mut count)==0{
     let err=io::Error::last_os_error();
-    if err.raw_os_error()==Some(259){break}
+    if err.raw_os_error()==Some(259){return Ok(None)}
     return Err(err)
    }
    let event=Owned(raw);
    if EvtRender(0,event.0,1,(buf.len()*2) as u32,buf.as_mut_ptr(),&mut used,&mut count)==0{return Err(io::Error::last_os_error())}
-   let xml=String::from_utf16_lossy(&buf[..used as usize/2]);
-   let id=xml.split_once("<EventRecordID>").and_then(|(_,r)|r.split('<').next()?.parse::<u64>().ok());
-   if !status.scan(id,prev){break}
-   let Some(id)=id else{continue};
-   newest=newest.max(id);
-   if let Some(item)=parse_observed(&xml,procs,rules,since,&mut status){
+   Ok(Some(String::from_utf16_lossy(&buf[..used as usize/2])))
+  },|id,xml,status|{
+   if let Some(item)=parse_observed(xml,procs,rules,since,status){
     if matches!(item[3].as_str(),Some("范围外"|"敏感目录")){println!("AUDIT id={id} pid={} tool={} result={} scope={} mask={} path={}",item[0],item[2],item[6],item[3],item[7],if item[9].is_object(){&item[9]["target"]}else{&item[5]});}
     if item[6]=="访问 4663"{hits.push(item)}
    }
-  }
-  *last=newest;
- }
+  })?
+ };
  Ok((hits,status))
 }
-#[test]fn scan_limit_is_independent_of_attribution(){
- let mut status=PollStatus::default();
- assert!(!status.scan(Some(42),42));
- assert_eq!(status.scanned,0);
- for id in (43..43+POLL_LIMIT as u64).rev(){
-  assert!(!status.saturated);
-  assert!(status.scan(Some(id),42));
+#[test]fn forward_pages_do_not_skip_bursts(){
+ assert_eq!(FORWARD_CHANNEL,0x101);
+ for total in [300,POLL_LIMIT,POLL_LIMIT*2+47]{
+  let mut last=0;let mut ids=Vec::new();
+  loop{
+   assert!(query_after(last).contains(&format!("EventRecordID>{last} ")));
+   let mut records=(1..=total).map(|n|n as u64*3).filter({let prev=last;move |n|*n>prev});
+   let info=page(&mut last,||Ok(records.next().map(|n|format!("<EventRecordID>{n}</EventRecordID>"))),
+     |id,_,_|ids.push(id)).unwrap();
+   assert!(info.scanned<=POLL_LIMIT);
+   assert_eq!(info.saturated,ids.len()<total);
+   if !info.saturated{break}
+  }
+  assert_eq!(ids,(1..=total).map(|n|n as u64*3).collect::<Vec<_>>());
  }
- assert_eq!(status.scanned,POLL_LIMIT);
- assert!(status.saturated);
- assert!(status.observed.is_empty());
+}
+#[test]fn failed_scan_does_not_commit(){
+ for bad in [Err(io::Error::other("read failed")),Ok(Some("bad xml".into())),Ok(Some("<EventRecordID>8</EventRecordID>".into()))]{
+  let mut last=7;
+  let mut rows=[Ok(Some("<EventRecordID>9</EventRecordID>".to_owned())),bad].into_iter();
+  assert!(page(&mut last,||rows.next().unwrap(),|_,_,_|{}).is_err());
+  assert_eq!(last,7);
+ }
 }
 #[test]fn effective_directories(){
  let rules=json!({"allowed":["D:/Global"],"sensitive":[],"tools":{

@@ -1,5 +1,5 @@
-use super::event::Event;
-use std::{sync::mpsc,thread,time::{Duration,Instant}};
+use super::event::{Event,Kind};
+use std::{sync::{mpsc,Arc,Mutex},thread,time::{Duration,Instant}};
 #[link(name="user32")]
 extern "system" {
  fn SystemParametersInfoW(action:u32,param:u32,out:*mut i32,flags:u32)->i32;
@@ -38,10 +38,98 @@ pub fn chart(text:&Event,seconds:u64,trend:&[u64])->bool {
   shown
  }
 }
-pub fn worker()->mpsc::SyncSender<(Vec<u64>,Event)>{
- let (tx,rx)=mpsc::sync_channel::<(Vec<u64>,Event)>(32);
- thread::spawn(move||for (trend,text) in rx{
-  if !chart(&text,4,&trend){eprintln!("桌面通知不可用，请查看控制台")}
+type Item=(Vec<u64>,Event);
+const CAPACITY:usize=5;
+fn priority(e:&Event)->u8{
+ match e.kind{
+  Kind::Sensitive{cross:true,..}=>3,
+  Kind::Sensitive{..}|Kind::MonitorError(_)=>2,
+  Kind::Minute{..}|Kind::Daily{..}=>1,
+  _=>0,
+ }
+}
+fn same(a:&Event,b:&Event)->bool{
+ if a.source!=b.source{return false}
+ match (&a.kind,&b.kind){
+  (Kind::Created{pid:x,..},Kind::Created{pid:y,..})=>x==y,
+  (Kind::Writes{pid:x,..},Kind::Writes{pid:y,..})=>x==y,
+  (Kind::Sensitive{pid:x,cross:c,target:s,..},Kind::Sensitive{pid:y,cross:d,target:t,..})=>x==y&&c==d&&s==t,
+  (Kind::MonitorError(x),Kind::MonitorError(y))=>x==y,
+  (Kind::Minute{..},Kind::Minute{..})|(Kind::Daily{..},Kind::Daily{..})|(Kind::NewNames{..},Kind::NewNames{..})=>true,
+  _=>false,
+ }
+}
+#[derive(Default)]
+struct Queue{items:Vec<Item>,overflow:usize}
+impl Queue{
+ fn push(&mut self,item:Item){
+  if let Some(existing)=self.items.iter_mut().find(|(_,e)|same(e,&item.1)){
+   *existing=item;
+   return
+  }
+  // Stable order within each priority. The least urgent tail becomes a summary.
+  let pos=self.items.partition_point(|(_,e)|priority(e)>=priority(&item.1));
+  self.items.insert(pos,item);
+  if self.items.len()>CAPACITY{
+   self.items.pop();
+   self.overflow=self.overflow.saturating_add(1);
+  }
+ }
+ fn pop(&mut self)->Option<Item>{
+  if !self.items.is_empty(){return Some(self.items.remove(0))}
+  if self.overflow==0{return None}
+  let count=std::mem::take(&mut self.overflow);
+  Some((vec![],Event::new("AI Guard",Kind::Summary{count})))
+ }
+}
+pub struct Worker{queue:Arc<Mutex<Queue>>,wake:mpsc::SyncSender<()>}
+impl Worker{
+ pub fn send(&self,item:Item){
+  self.queue.lock().unwrap().push(item);
+  // A pending wake already covers all queued items.
+  if let Err(mpsc::TrySendError::Disconnected(_))=self.wake.try_send(()){
+   eprintln!("桌面通知不可用，请查看控制台")
+  }
+ }
+}
+pub fn worker()->Worker{
+ let (wake,rx)=mpsc::sync_channel(1);
+ let queue=Arc::new(Mutex::new(Queue::default()));
+ let pending=queue.clone();
+ thread::spawn(move||for () in rx{
+  loop{
+   // Release the queue lock before entering the window message loop.
+   let item=pending.lock().unwrap().pop();
+   let Some((trend,text))=item else{break};
+   if !chart(&text,4,&trend){eprintln!("桌面通知不可用，请查看控制台")}
+  }
  });
- tx
+ Worker{queue,wake}
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn push(q:&mut Queue,k:Kind){q.push((vec![],Event::new("Test",k)))}
+ #[test]fn sensitive_precedes_full_queue_and_overflow_is_visible(){
+  let mut q=Queue::default();
+  for pid in 1..=40{push(&mut q,Kind::Writes{pid,paths:30,received:None})}
+  push(&mut q,Kind::Daily{bytes:5,limit:4});
+  push(&mut q,Kind::Sensitive{pid:7,cross:false,target:".env".into(),targets:1});
+  push(&mut q,Kind::Sensitive{pid:7,cross:true,target:"Codex".into(),targets:1});
+  assert_eq!(q.items.len(),CAPACITY);
+  for rank in [3,2,1,0,0]{assert_eq!(priority(&q.pop().unwrap().1),rank)}
+  assert_eq!(q.pop().unwrap().1.kind,Kind::Summary{count:38});
+  assert!(q.pop().is_none());
+ }
+ #[test]fn merge_preserves_pid_target_and_kind(){
+  let mut q=Queue::default();
+  for (pid,target,targets) in [(7,"A",1),(8,"A",1),(7,"B",1),(7,"A",4)]{
+   push(&mut q,Kind::Sensitive{pid,cross:true,target:target.to_owned(),targets})
+  }
+  assert_eq!(q.items.len(),3);
+  assert!(matches!(q.pop().unwrap().1.kind,Kind::Sensitive{pid:7,targets:4,..}));
+  assert!(matches!(q.pop().unwrap().1.kind,Kind::Sensitive{pid:8,..}));
+  assert_eq!(q.pop().unwrap().1.lines().0,"B");
+  assert!(q.pop().is_none())
+ }
 }

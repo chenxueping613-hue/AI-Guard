@@ -72,7 +72,7 @@ pub fn run()->i32{
  let mut last=0;
  let security=match audit::poll_status(&mut last,&[],&json!({}),audit::now()){
   Ok((_,scan))=>{println!("安全日志 · 可读取");
-    println!("最近 20 秒 · 系统审核事件 {} 条{} · 本次体检不验证具体目录",scan.scanned,if scan.saturated{"（已达扫描上限，可能遗漏）"}else{""});0}
+    println!("最近 20 秒 · 系统审核事件 {} 条{} · 本次体检不验证具体目录",scan.scanned,if scan.saturated{"（仍有记录未计入本次体检）"}else{""});0}
   Err(e)=>{println!("安全日志 · {} ({e})",status(e.raw_os_error().unwrap_or(999) as u32));e.raw_os_error().unwrap_or(999)}
  };
  let policy=audit_policy();

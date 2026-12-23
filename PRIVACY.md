@@ -6,7 +6,11 @@ AI Guard 会抽样进程、资源计数、网络端点和文件路径，并检�
 
 ## Portable Core · 便携版
 
+Elevated Core monitoring uses a real-time Windows ETW session for file creation on supported hosts. It retains path hashes for matched process instances in memory and does not write an ETL trace. Type `quit` to end the session.
+
 Daily receive totals are saved in `%LOCALAPPDATA%\AI-Guard-received.json`. Regular monitoring keeps recent path summaries and folder evidence in memory. Console output may contain absolute paths and remote addresses. The optional `--check-project` sample is automatically removed on close. Windows may retain audit records independently. Review your isolation and download directories separately before removal.
+
+在支持的系统上，管理员模式通过 Windows ETW 实时接收新建文件事件，在内存中保留匹配进程的路径哈希，不写入 ETL 跟踪文件。输入 `quit` 结束会话。
 
 Core 将当日接收总量保存在 `%LOCALAPPDATA%\AI-Guard-received.json`。普通监测的路径摘要和目录观测状态保存在内存。控制台可能显示完整路径和远端地址。`--check-project` 只操作专用临时样本，关闭时自动清理，Windows 仍可能保留审核事件。移除时请另行检查隔离工作目录和下载缓存。
 

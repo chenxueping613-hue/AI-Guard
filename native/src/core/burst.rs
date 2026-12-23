@@ -10,6 +10,9 @@ const MAX_PATHS:usize=4096;
 const MAX_TOTAL_PATHS:usize=65536;
 fn id(s:impl Hash)->u64{let mut h=DefaultHasher::new();s.hash(&mut h);h.finish()}
 
+pub(super) fn path_id(path:&str)->u64{
+ id(path.trim_start_matches(r"\\?\").replace('/',r"\").to_lowercase())
+}
 // Keep the final byte visible even at a threshold such as 200 MB + 1 B.
 pub(super) fn format_bytes(n:u64)->String{
  if n<MB{return format!("{n} B")}
@@ -23,6 +26,7 @@ fn recent(t:u64,s:u64,length:u64)->bool{t.checked_sub(s).is_some_and(|age|age<le
 #[derive(Default)]
 struct Window{
  files:HashMap<u64,u64>,
+ created:HashMap<u64,u64>,
  rx:VecDeque<(u64,u64)>,
  last:Option<u64>
 }
@@ -46,10 +50,11 @@ impl Window{
  fn total(&self)->Option<u64>{
   self.rx.iter().map(|&(_,n)|n).reduce(u64::saturating_add)
  }
- fn expire(&mut self,t:u64){
+ fn expire(&mut self,t:u64,measured_at:u64){
+  self.created.retain(|_,s|recent(t,*s,60));
   self.files.retain(|_,s|recent(t,*s,60));
   if self.files.capacity()>128.max(4*self.files.len()){self.files.shrink_to_fit()}
-  self.rx.retain(|&(s,_)|recent(t,s,60));
+  self.rx.retain(|&(s,_)|recent(measured_at,s,60));
   if self.last.is_some_and(|s|!recent(t,s,120)){self.last=None}
  }
  fn due(&mut self,t:u64)->bool{
@@ -67,6 +72,7 @@ fn window<K:Hash+Eq>(table:&mut HashMap<K,Window>,key:K)->Option<&mut Window>{
 #[derive(Default)]
 pub struct Bursts{
  tools:HashMap<String,Window>,
+ measured_at:Option<u64>,
  // A tool can own several independent workers. PID alone is reusable.
  processes:HashMap<(String,u32,u64),Window>,
  paths:usize,
@@ -83,7 +89,11 @@ impl Bursts{
  pub fn receive(&mut self,t:u64,tool:&str,n:u64){
   if let Some(w)=window(&mut self.tools,tool.to_owned()){w.add(t,n)}else{self.full(t)}
  }
- pub fn measured(&mut self,t:u64,tool:&str,pid:u32,born:f64,n:u64){
+ pub fn measure_at(&mut self,at:u64,bucket:u64,tool:&str,pid:u32,born:f64,n:u64){
+  self.measured_at=Some(at);
+  self.measured(bucket,tool,pid,born,n);
+ }
+ fn measured(&mut self,t:u64,tool:&str,pid:u32,born:f64,n:u64){
   self.receive(t,tool,n);
   let key=(tool.to_owned(),pid,born.to_bits());
   if let Some(w)=window(&mut self.processes,key){w.add(t,n)}else{self.full(t)}
@@ -93,11 +103,16 @@ impl Bursts{
   let (Some(pid),Some(born),Some(tool),Some(age),Some(path))=
    (hit[0].as_u64().and_then(|n|u32::try_from(n).ok()),hit[1].as_f64(),hit[2].as_str(),hit[4].as_f64(),hit[5].as_str()) else{return};
   if !(0.0..60.0).contains(&age){return}
-  let key=(tool.to_owned(),pid,born.to_bits());
+  self.file((tool.to_owned(),pid,born.to_bits()),t.saturating_sub(age as u64),path_id(path),false)
+ }
+ pub fn creation(&mut self,p:&super::Process,t:u64,path:u64){
+  self.file((p.tool.clone(),p.pid,p.born.to_bits()),t,path,true)
+ }
+ fn file(&mut self,key:(String,u32,u64),t:u64,path:u64,created:bool){
   let Some(w)=window(&mut self.processes,key) else{return self.full(t)};
   let before=w.files.len();
-  let path=path.trim_start_matches(r"\\?\").replace('/',r"\").to_lowercase();
-  if !w.write(t.saturating_sub(age as u64),id(path),self.paths<MAX_TOTAL_PATHS){return self.full(t)}
+  if !w.write(t,path,self.paths<MAX_TOTAL_PATHS){return self.full(t)}
+  if created{w.created.entry(path).and_modify(|old|*old=(*old).max(t)).or_insert(t);}
   self.paths+=w.files.len()-before;
  }
  pub fn watch(&mut self,path:PathBuf)->io::Result<()>{
@@ -105,19 +120,24 @@ impl Bursts{
  }
  pub fn poll(&mut self,t:u64,count:usize,mb:u64)->Vec<Event>{
   let mut out=Vec::new();
+  // Audit delivery can cross a second boundary. Judge the TCP window at
+  // the instant the counters were sampled, independently of file timestamps.
+  let measured_at=self.measured_at.take().unwrap_or(t);
   let mut paths=0;
   self.processes.retain(|(tool,pid,_),w|{
-   w.expire(t);
+   w.expire(t,measured_at);
    let n=w.files.len();
    paths+=n;
    if n>=count && count!=0 && w.due(t){
-    out.push(Event::new(tool,Kind::Writes{pid:*pid,paths:n,received:w.total()}));
+    let kind=if w.created.is_empty(){Kind::Writes{pid:*pid,paths:n,received:w.total()}}
+    else{Kind::Created{pid:*pid,paths:n,created:w.created.len(),received:w.total()}};
+    out.push(Event::new(tool,kind));
    }
    w.active()
   });
   self.paths=paths;
   self.tools.retain(|tool,w|{
-   w.expire(t);
+   w.expire(t,measured_at);
    if let Some(bytes)=w.total(){
     if mb>0 && bytes>mb.saturating_mul(MB) && w.due(t){
      out.push(Event::new(tool,Kind::Minute{bytes,limit:mb}));
@@ -128,7 +148,7 @@ impl Bursts{
   if let Some((path,old,w))=&mut self.dir{
    match snapshot(path){
     Ok(new)=>{
-     w.expire(t);
+     w.expire(t,measured_at);
      for k in new.difference(old){w.write(t,*k,true);}
      *old=new;
      if w.files.len()>=count && count!=0 && w.due(t){
@@ -232,4 +252,16 @@ mod tests{
   writes(&mut b,200,0,1.,0..MAX_PATHS as u32+1);
   assert_eq!(b.paths,MAX_PATHS);
  }
+}
+
+#[test] fn creation_and_audit_deduplicate_per_instance(){
+ let mut b=Bursts::default();
+ let p=super::Process{tool:"A".into(),pid:7,born:1.,image:String::new(),direct:true};
+ b.creation(&p,100,path_id("E:/tmp/File"));
+ b.audit(100,&serde_json::json!([7,1.,"A","",0,"e:/tmp/file","","",true]));
+ assert!(b.poll(100,2,200).is_empty());
+ b.audit(101,&serde_json::json!([7,1.,"A","",0,"e:/tmp/other","","",true]));
+ assert!(matches!(b.poll(101,2,200)[0].kind,Kind::Created{pid:7,paths:2,created:1,..}));
+ assert!(b.poll(223,2,200).is_empty());
+ assert!(b.processes.is_empty());
 }

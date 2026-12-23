@@ -4,6 +4,7 @@ use std::fmt::{self, Display, Formatter};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
+    Created { pid:u32, paths:usize, created:usize, received:Option<u64> },
     Writes {
         pid: u32,
         paths: usize,
@@ -27,6 +28,7 @@ pub enum Kind {
         count: usize,
     },
     MonitorError(String),
+    Summary { count: usize },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,17 +48,23 @@ impl Event {
     }
     pub fn tag(&self) -> &'static str {
         match &self.kind {
+            Kind::Created { .. } => "新建与写入",
             Kind::Writes { .. } => "批量写入",
             Kind::Minute { .. } => "大量接收",
             Kind::Daily { .. } => "当日流量超限",
             Kind::Sensitive { cross: true, .. } => "跨工具读取",
             Kind::Sensitive { .. } => "敏感路径访问",
             Kind::NewNames { .. } => "批量新增",
+            Kind::Summary { .. } => "提醒汇总",
             Kind::MonitorError(_) => "监测异常",
         }
     }
     pub fn lines(&self) -> (String, String) {
         match &self.kind {
+            Kind::Created {pid,paths,created,received} => (
+                format!("60 秒内 {paths} 个路径 · 新建 {created} 个"),
+                format!("PID {pid} · {}", rx(*received)),
+            ),
             Kind::Writes {
                 pid,
                 paths,
@@ -86,6 +94,10 @@ impl Event {
                 format!("60 秒内新增 {count} 个不同文件名"),
                 "来源程序未知".into(),
             ),
+            Kind::Summary { count } => (
+                format!("另有 {count} 条提醒未单独显示"),
+                "请查看控制台记录".into(),
+            ),
             Kind::MonitorError(detail) => (detail.clone(), "请查看控制台".into()),
         }
     }
@@ -106,6 +118,8 @@ impl Display for Event {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{} · ", self.source)?;
         match &self.kind {
+            Kind::Created {pid,paths,created,received} => write!(f,
+                "新建与写入 · PID {pid} · 60 秒内 {paths} 个不同路径 · 新建 {created} 个 · {}", rx(*received)),
             Kind::Writes {
                 pid,
                 paths,
@@ -137,6 +151,7 @@ impl Display for Event {
             Kind::NewNames { count } => {
                 write!(f, "60 秒内新增 {count} 个不同文件名 · 来源程序未知")
             }
+            Kind::Summary { count } => write!(f, "另有 {count} 条提醒，请查看控制台"),
             Kind::MonitorError(detail) => write!(f, "{detail}"),
         }
     }

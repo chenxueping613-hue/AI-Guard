@@ -15,6 +15,8 @@ AI Guard Core · Windows 本地监测
   --caps CPU_PERCENT MIB                限制监测器资源
   --quiet | --verbose | --watch-log FILE
 
+新建文件归属自动尝试 Windows ETW，建议管理员运行。旧文件改写仍需文件审核。
+
 监测中输入
   health 监测体检与目录读写记录（本次会话）
   net 连接明细    list 进程    usage 当日用量    status 状态    quit 退出

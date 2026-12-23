@@ -1,3 +1,10 @@
+# Core 0.4.0-alpha.17
+
+- Attribute new files to monitored processes through real-time Windows ETW. Deduplicate paths shared with audited writes and report collection status in `health`.
+- Keep file alerts per process instance and TCP receive alerts per tool. Reject unknown alert settings and protect daily totals against concurrent updates.
+
+管理员模式新增 ETW 实时监测，按进程识别新建文件，与审核写入事件按路径去重。输入 `health` 查看采集状态。提醒设置会检查未知字段，当日流量统计增加并发写入保护。
+
 # Core 0.4.0-alpha.15
 
 - Separate write alerts by process instance. Keep per-tool traffic alerts independent and display byte-accurate threshold crossings.

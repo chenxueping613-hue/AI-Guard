@@ -2,22 +2,24 @@
 
 [English](README.md) · [隐私](PRIVACY.md) · [安全反馈](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## AI Guard Core 0.4.0-alpha.15 · Windows x64
+## AI Guard Core 0.4.0-alpha.17 · Windows x64
 
-AI Guard 在本机观察 AI 工具的文件活动和 TCP 流量。两个同名进程各写入 15 个路径时，默认不会触发批量写入提醒。一个进程达到 30 个路径才会触发。60 秒接收超过 200 MB、当日超过 500 MB 的提醒按工具合计。下图来自 Windows 实测，使用受控进程和虚构文件。
+**哪个 AI 进程批量创建了文件？** AI Guard Core 是本地运行的 Rust 监测工具，无需安装 Python。在支持的 Windows 系统上，以管理员身份启动后，Core 通过实时 ETW 事件识别新建文件的进程，即使没有开启文件系统审核也能收到批量新建提醒。
 
-![同一测试进程写入 30 个路径并接收 1 字节](docs/core-15-write.png)
-![测试进程触发的跨工具提醒，目标为临时样本](docs/core-15-sensitive.png)
+**[下载 alpha.17 预发布版 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/AI-Guard-Core-0.4.0-alpha.17-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.17) · [使用指南](native/CORE.md)
 
 便携包内的程序未签名。解压前请对照 SHA256SUMS.txt 核对 ZIP 的哈希值。也可以[从源码构建](native/README.md)。
 
-**[下载 alpha.15 便携包](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/AI-Guard-Core-0.4.0-alpha.15-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.15) · [使用指南](native/CORE.md)
+默认情况下，同一进程在 60 秒内新建或写入 **30 个不同路径**就会触发提醒，同一路径只算一次。每个工具的 TCP 接收量单独汇总，60 秒超过 **200 MB** 或当日超过 **500 MB** 时提醒。下图为受控进程创建 1,500 个测试文件和读取模拟凭证时的 Windows 通知。
+
+![批量创建 1,500 个文件的进程和 PID](docs/core-17-create.png)
+![测试进程读取模拟 Codex 凭证的提醒](docs/core-17-sensitive.png)
 
 1. 完整解压，核对包内校验文件。打开 PowerShell，运行 `.\ai-guard-core.exe --version`。
 2. 双击 **AI Guard - 管理员监测.cmd**，同意 Windows 授权以读取安全日志和 TCP 计数。启动入口使用系统自带的 Windows PowerShell。
 3. 双击 **修改提醒设置.cmd** 调整阈值。在 `rules.example.json` 中填写允许目录和敏感目录，保存后重启监测。默认允许目录为空，不判定范围外访问。
 
-短连接可能漏报。将文件写入归属到具体工具需要启用 Windows 文件审核并配置目录审核规则。仅凭接收流量和文件写入无法确认实际下载。
+输入 `health` 检查新建文件监测状态，输入 `quit` 保存当日统计并退出。已有文件的改写和敏感文件读取仍需 Windows 文件系统成功审核及目标审核规则（4663）。短生命周期进程、短连接或事件丢失都可能导致漏报。仅凭流量和文件写入无法确认实际下载。
 
 ### 首次运行检查
 
@@ -28,7 +30,7 @@ AI Guard 在本机观察 AI 工具的文件活动和 TCP 流量。两个同名�
 | 看到的结果 | 下一步 |
 | --- | --- |
 | TCP 回环测试显示收发字节数 | 本机计数测试通过。要查看实际连接，在工具联网时到监测窗口输入 `net`。 |
-| 能读取安全日志，却看不到文件事件 | 检查 Windows“审核文件系统”是否启用了成功审核，以及目标目录是否配置了审核条目。Core 不会修改这些设置。 |
+| 能读取安全日志，却看不到 4663 读写事件 | 检查 Windows“审核文件系统”是否启用了成功审核，以及目标目录是否配置了审核条目。Core 不会修改这些设置。 |
 | 访问项目外的文件却没有提醒 | 在 `rules.example.json` 的 `allowed` 数组中加入项目绝对路径，重启监测。该数组为空时不检查范围外访问。 |
 
 当一个 AI 工具读取另一个工具的登录文件时，Core 可以发出提醒。请先核对进程 ID 和相对路径。仅凭读取事件无法判断数据是否已发送到外部。
@@ -37,9 +39,9 @@ AI Guard 在本机观察 AI 工具的文件活动和 TCP 流量。两个同名�
 
 `--isolate` 使用 Windows AppContainer 启动新任务，默认不申请联网能力。已运行的软件不会自动进入隔离。用 `--check-isolation` 做无账号自检时会尝试连接公共测试站点。`--fetch` 支持经确认后下载，`--managed` 可将授权副本交给隔离任务。详见[中文说明](native/CORE.md)和[英文指南](native/CORE.en.md)。
 
-## 经典桌面版 · 0.2.0-beta.1
+## 经典桌面版 · 仅提供源码
 
-下方截图、安装包和 Python 启动说明适用于经典桌面版。新版 Core 便携包独立运行。
+下方截图和 [Python 源码启动说明](#源码启动)适用于经典桌面版。新版 Core 便携包独立运行。
 
 ![安装版监测总览，使用模拟数据](docs/zh.png)
 
@@ -60,10 +62,6 @@ AI Guard 在本机观察 AI 工具的文件活动和 TCP 流量。两个同名�
 [下载离线演示](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/index.html) · [下载视频（MP4，14 秒）](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/AI-Guard-Activity-Radar.mp4) · [查看源码](demos/activity-radar/index.html)
 
 用浏览器打开下载的 HTML，点击 **Play**。第 12 秒自动暂停后，分别点击第 8 秒和第 10 秒的事件，对比两条记录。演示独立于 Windows 桌面版运行，只使用模拟数据。
-
-## 经典桌面版下载安装
-
-从 [Windows x64 测试版](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1) 下载 EXE 和 SHA256SUMS.txt。安装包未签名，请使用 PowerShell 的 Get-FileHash 核对 SHA256。需要 WebView2。安装到当前用户私有、可写目录，从开始菜单启动。卸载保留运行数据。
 
 ## 功能演示
 

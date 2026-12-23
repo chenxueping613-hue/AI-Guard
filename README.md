@@ -2,22 +2,24 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.15 · Windows x64
+## AI Guard Core 0.4.0-alpha.17 · Windows x64
 
-AI Guard tracks file activity and measured TCP traffic locally. With default settings two processes writing 15 paths each stay below the alert threshold. One process writing 30 paths triggers an alert. The 200 MB minute and 500 MB daily receive limits apply separately to the tool total. These are actual Windows notifications from a controlled test process using synthetic data.
+**Which AI process just created all those files?** AI Guard Core is a local Rust monitor that runs without Python. On supported Windows systems, an elevated monitor uses real-time ETW events to identify the process creating files, even when file system auditing is off.
 
-![A single test process wrote 30 paths and received one byte](docs/core-15-write.png)
-![A synthetic cross-tool read alert](docs/core-15-sensitive.png)
+**[Download the alpha.17 prerelease ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/AI-Guard-Core-0.4.0-alpha.17-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.17) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
 
 The portable ZIP is unsigned. Verify it against SHA256SUMS.txt before extracting. [Build from source](native/README.md).
 
-**[Download the alpha.15 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/AI-Guard-Core-0.4.0-alpha.15-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.15/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.15) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
+By default, an alert fires when one process creates or writes **30 distinct paths in 60 seconds**. Each path counts once. Separate alerts fire when a tool receives more than **200 MB in 60 seconds** or **500 MB in a day** over TCP. These Windows notifications show a controlled test process creating 1,500 files and reading a mock credential file.
+
+![Process and PID associated with 1,500 new test files](docs/core-17-create.png)
+![Cross-tool read of a synthetic Codex credential file](docs/core-17-sensitive.png)
 
 1. Extract the full package, verify the executable against the enclosed checksum and run `.\ai-guard-core.exe --version` in PowerShell.
 2. Run **AI Guard - 管理员监测.cmd** and approve the Windows prompt for TCP counters and Security log access. The launcher uses Windows PowerShell.
 3. Edit `提醒设置.json` to change thresholds and `rules.example.json` to specify allowed and sensitive folders. Restart the monitor. The allowed list starts empty, so out-of-scope detection is initially inactive.
 
-Short connections can be missed. File attribution requires Windows file auditing and folder audit rules. Network activity alongside file writes cannot confirm a download.
+Type `health` to check new-file monitoring and `quit` to save daily totals and exit. Rewrites and sensitive reads still depend on Windows File System success auditing and matching audit entries (event 4663). Short-lived processes, short connections and lost events can leave gaps. Traffic and writes alone cannot confirm a download.
 
 ### First run on Windows
 
@@ -28,7 +30,7 @@ Open PowerShell as administrator in the extracted folder and run `.\ai-guard-cor
 | What you see | What to check |
 | --- | --- |
 | The TCP test reports bytes sent and received | The local loopback test worked. To inspect a running tool, type `net` in the monitor while the tool is connected. |
-| The Security log is readable but file events are missing | Check both Windows **Audit File System** success auditing and the auditing entries on the target folder. Core leaves these settings unchanged. |
+| The Security log is readable but audited reads or writes are missing | Check both Windows **Audit File System** success auditing and the auditing entries on the target folder. Core leaves these settings unchanged. |
 | No warning appears outside your project | Add the absolute project path to `allowed` in `rules.example.json` and restart. An empty list turns this check off. |
 
 Core can flag one AI tool reading another tool’s login file. Check the process ID and relative path before drawing conclusions. A read event alone cannot establish that data left the machine.
@@ -45,9 +47,9 @@ From the extracted folder in PowerShell, use a **new directory for each run**. T
 
 Isolation applies only to the child started with `--isolate`. See [the English guide](native/CORE.en.md) for explicit file import, Windows access limits and `--managed`.
 
-## Classic desktop app · 0.2.0-beta.1
+## Classic desktop app · Source only
 
-The screenshots, installer and Python instructions below cover the classic desktop app. The portable Core package runs separately.
+The screenshots and Python instructions below cover the classic desktop app. [Run it from source](#run-from-source). The portable Core package runs separately.
 
 Which AI tool is writing data? Which project files changed? AI Guard brings Windows process activity, network connections and local project snapshots into one desktop app.
 
@@ -72,12 +74,6 @@ Built with GitHub Copilot Fusion. Follow a simulated assistant as it opens a fil
 [Download the offline demo](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/index.html) · [Download the MP4 (14s)](https://github.com/chenxueping613-hue/AI-Guard/raw/refs/heads/main/demos/activity-radar/AI-Guard-Activity-Radar.mp4) · [View source](demos/activity-radar/index.html)
 
 Open the downloaded HTML in a browser and press **Play**. At the 12-second pause, select the 8s and 10s events to compare the evidence. This standalone demo uses simulated data only and runs separately from the Windows app.
-
-## Classic desktop installer
-
-1. Download the EXE and SHA256SUMS.txt from the [beta release](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.2.0-beta.1). Compare the SHA-256 value using PowerShell `Get-FileHash .\AI-Guard-0.2.0-beta.1-windows-x64.exe`. The installer is unsigned.
-2. Install for your account in a private, writable directory. Microsoft Edge WebView2 Runtime is required. Launch AI Guard from Start.
-3. Open Settings (设置) to choose English. Review detected tools, then set allowed and sensitive folders under File access. Start with a disposable project before enabling recovery.
 
 ## Try a five-minute review
 

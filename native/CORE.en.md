@@ -1,4 +1,4 @@
-# AI Guard Core 0.4.0-alpha.15 for Windows x64
+# AI Guard Core 0.4.0-alpha.17 for Windows x64
 
 [中文指南](CORE.md)
 
@@ -16,7 +16,7 @@ Run `.\ai-guard-core.exe --version` in the extracted folder. The console and not
 | `usage` | Shows daily measured receive bytes per tool. |
 | `quit` | Saves daily usage and exits. |
 
-A folder marked **未验证** has no matching read or write evidence yet. **仅见读位**, **仅见写位** and **已见读写位** indicate read, write or both access bits observed this session. The observations can refer to different files. Other activity in the system log cannot verify a project. Watch for a possible gap if a scan reaches 256 records or stalls beyond the 20-second query window.
+A folder marked **未验证** has no matching read or write evidence yet. **仅见读位**, **仅见写位** and **已见读写位** indicate read, write or both access bits observed this session. The observations can refer to different files. Other activity in the system log cannot verify a project. Watch for a possible gap if a backlog or a stall exceeds the 20-second query window. Up to 1,024 events are processed per poll in ascending record order. The next poll resumes after the last processed record.
 
 To check a specific folder, replace the example with an existing local directory where you permit a temporary file. Run in an administrator PowerShell window.
 
@@ -29,7 +29,17 @@ The second command creates a new sample, reopens the same object, writes and rea
 
 ## Monitor and configure
 
+### New file attribution
+
+On supported Windows hosts, elevated monitoring starts a real-time Kernel-File ETW session for newly created files. Type **health** to check its status and **quit** to end the session. The monitor keeps path hashes for matching process instances without opening the target or writing an ETL trace. Each distinct path is counted once across creation and audited writes. Creation events feed alerts only. Rewrites still require file auditing. Very short processes, dropped events and insufficient permissions can leave gaps. Directory snapshots alone cannot identify a process.
+
+Unknown keys in the notification settings cause a startup error. Check spelling and capitalization.
+
 Use `--once` for two samples or `--diagnose` to check Security log access and loopback TCP counters. Default notifications cover more than 200 MB received in 60 seconds, more than 500 MB received today per tool, or at least 30 distinct write paths in 60 seconds for one process instance. Edit the numbers in `提醒设置.json` and restart. A connection or file event alone does not establish a download.
+
+Delayed TCP samples longer than 12 seconds count toward the minute alert while their entire interval fits in the window. Intervals over 60 seconds only contribute to daily totals. A lock file beside the daily ledger coordinates incremental saves. Avoid monitoring the same connection from multiple instances because its traffic could be counted twice.
+
+The next desktop alert prioritizes cross-tool reads and sensitive events. Matching pending notifications are updated in place. Overflow beyond five pending cards is summarized. The console prints each alert.
 
 Set absolute paths in the allowed and sensitive arrays of `rules.example.json`. The launcher loads this file. An empty allowed list disables out-of-scope classification. Windows file events require an audit policy and auditing entries on the target paths. No audit policy is changed by the monitor.
 
@@ -67,4 +77,4 @@ Use `--only-exe MyAgent.exe` to monitor directly matched instances of that execu
 
 Run `--watch-exe MyAgent.exe --net` for a TCP snapshot, or type `net` while monitoring. Repeat `--watch-exe` to add executable names. Names alone do not prove identity. Shared editor extensions may be indistinguishable. The snapshot shows IPs, ports and byte deltas without DNS lookups.
 
-Sensitive presets match event paths, including .env files, .npmrc and .git-credentials under the user profile, and common per-user credential locations. Known cross-tool login file alerts include the process ID and a relative path. The standalone --net snapshot skips Security log queries. Cross-tool read alerts are based on event metadata. Set `"sensitive_presets": false` in the loaded rules to disable these presets. Presets apply to monitoring only. During a 60-second group, repeated hits on the same path are suppressed. Distinct targets within a preset are counted without displaying their full paths. Each group is bounded to 256 target summaries. Short-lived processes and bursts over 256 events per poll may be missed.
+Sensitive presets match event paths, including .env files, .npmrc and .git-credentials under the user profile, and common per-user credential locations. Known cross-tool login file alerts include the process ID and a relative path. The standalone --net snapshot skips Security log queries. Cross-tool read alerts are based on event metadata. Set `"sensitive_presets": false` in the loaded rules to disable these presets. Presets apply to monitoring only. During a 60-second group, repeated hits on the same path are suppressed. Distinct targets within a preset are counted without displaying their full paths. Each group is bounded to 256 target summaries. Short-lived processes or expired events can still be missed.

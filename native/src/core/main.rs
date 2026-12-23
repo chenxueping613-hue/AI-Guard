@@ -1,4 +1,5 @@
 mod audit;
+mod creations;
 mod health;
 mod event;
 use event::{Event,Kind};
@@ -35,6 +36,14 @@ struct Sampler{
  tcp:HashMap<(u32,u64,String,u16,String,u16),(u64,u64)>
 }
 impl Sampler{
+ // Credit a delayed delta only while its entire measurement interval fits
+ // the window. Longer gaps still contribute to the daily total.
+ fn minute_sample(&mut self,p:&Process,t:u64,elapsed:f64,bytes:u64)->bool{
+  if elapsed>60.0{return false}
+  let bucket=if elapsed>12.0{t.saturating_sub(elapsed.ceil() as u64-1)}else{t};
+  self.bursts.measure_at(t,bucket,&p.tool,p.pid,p.born,bytes);
+  true
+ }
  fn collect(&mut self,procs:&[Process],elapsed:f64,enable:bool,limits:&[u64],verbose:bool)->(usize,usize){
   let old=std::mem::take(&mut self.io);
   let previous=std::mem::take(&mut self.tcp);
@@ -86,11 +95,16 @@ impl Sampler{
    println!("TCP {n} 条不可测 · {why} ({code})");
   }
   let mut rates=HashMap::<String,u64>::new();
+  let sample_time=audit::now() as u64;
+  if elapsed>60. && !volume.is_empty(){eprintln!("采样间隔超过 60 秒，本轮接收量仅计入当日统计")}
   for p in procs{
    let id=(p.pid,p.born.to_bits());
    let net=volume.get(&p.pid);
-   if elapsed<=12.0 {if let Some(n)=net{self.bursts.measured(audit::now() as u64,&p.tool,p.pid,p.born,n[1]);
-    *rates.entry(p.tool.clone()).or_default()+=n[1];}}
+   if let Some(n)=net{
+    if self.minute_sample(p,sample_time,elapsed,n[1]){
+     *rates.entry(p.tool.clone()).or_default()+=n[1];
+    }
+   }
    let Some(current)=monitor::verified_counters(p.pid,p.born) else{
     missing+=1;self.watch.record(p,0,0,net.map_or(0,|n|n[1]));continue
    };
@@ -127,7 +141,12 @@ fn settings(input:&str)->Result<(u64,u64,usize),String>{
  let number=|key:&str,default:u64,max:u64|match v.get(key){
   None=>Ok(default),Some(n)=>n.as_u64().filter(|x|(1..=max).contains(x)).ok_or_else(||format!("{key} 应为 1 到 {max} 的整数"))
  };
- if !v.is_object(){return Err("提醒设置应为 JSON 对象".into())}
+ let fields=v.as_object().ok_or("提醒设置应为 JSON 对象")?;
+ for key in fields.keys(){
+  if !matches!(key.as_str(),"60秒接收MB"|"当日接收MB"|"60秒文件数"){
+   return Err(format!("提醒设置.json 未知设置项 {key:?}，请使用 60秒接收MB、当日接收MB 或 60秒文件数"))
+  }
+ }
  Ok((number("60秒接收MB",200,9999999)?,number("当日接收MB",500,9999999)?,number("60秒文件数",30,4096)? as usize))
 }
 #[test]fn custom_settings(){
@@ -291,12 +310,16 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
   println!("未设置允许目录 · 不判定范围外访问")
  }
  if !audit_enabled{println!("文件审计未配置 · 使用 --rules 指定目录规则")}
- println!("流量与批量写入仅提醒 · 每进程 60 秒内 {count} 个不同写入路径 · ask / auto 仅用于目录防护");
+ println!("流量与文件活动仅提醒 · 每进程 60 秒内 {count} 个不同新建或写入路径 · ask / auto 仅用于目录防护");
  if !once{println!("health 监测体检 · net 连接明细 · usage 日预算 · list 列出进程 · ask PID 询问 · auto PID 自动暂停 15 秒 · approve 确认 · resume 恢复 · reset 解除 · status 状态 · quit 退出")}
  let (tx,rx)=mpsc::sync_channel(16);
  thread::spawn(move||for s in io::stdin().lock().lines().map_while(Result::ok){if tx.send(s).is_err(){break}});
  let desktop=notice::worker();
  let mut last=Instant::now();
+ let mut creation=if recheck{None}else{match creations::Monitor::start(){
+  Ok(m)=>{println!("新建文件归属 · 已启用 Windows ETW");Some(m)}
+  Err(e)=>{eprintln!("新建文件归属不可用 · {e} · 请使用管理员入口，目录快照无法确认进程");None}
+ }};
  let mut last_event=0;
  let mut health=health::Health::default();
  let mut first=true;
@@ -305,6 +328,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
   let elapsed=tick.duration_since(last).as_secs_f64().max(0.001);last=tick;
   let mut procs=selected(&extra,only)?;
   sampler.watch.begin(&mut procs);
+  if let Some(m)=&creation{m.select(&procs)}
   let (measured,total)=sampler.collect(&procs,elapsed,enable,&limits,verbose||(first&&!sampler.watch.quiet));
   sampler.watch.resources(elapsed);
   let mut notices=Vec::new();
@@ -320,6 +344,11 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
     Err(e)=>health.failure(&e),
    }
   }
+  if let Some(m)=&mut creation{
+   if let Err(e)=m.drain(&procs,&mut sampler.bursts,verbose){
+    eprintln!("新建文件归属已停止 · {e}");creation=None;
+   }
+  }
   health.update(&rules,&procs,sampler.tcp_available,measured,total,first,elapsed);
   if first || once || health.changed() {health.print(false);}
   notices.extend(sampler.bursts.poll(audit::now() as u64,count,limits[4]));
@@ -331,7 +360,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
   for msg in notices{
    println!("\x07[提醒] {msg}");
    let trend=if msg.traffic(){sampler.trends.get(&msg.source).cloned().unwrap_or_default()}else{vec![]};
-   if !once && desktop.try_send((trend,msg)).is_err(){eprintln!("桌面通知队列已满")}
+   if !once{desktop.send((trend,msg))}
   }
   if recheck && !first{
    let mut id=0;
@@ -349,7 +378,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    let fields:Vec<_>=line.split_whitespace().collect();
    match fields.as_slice(){
     ["net"]=>sampler.endpoints.print(),
-    ["health"]=>health.print(true),
+    ["health"]=>{health.print(true);println!("新建文件归属 · {}",if creation.is_some(){"ETW 运行中"}else{"不可用"})},
     ["usage"]=>sampler.watch.report(),
     ["quit"]=>break 'outer,
     ["list"]=>for p in &procs{if p.direct{println!("{} PID {} {}",p.tool,p.pid,p.image)}},
@@ -366,4 +395,51 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
  if let Some(ref path)=state{sampler.watch.save(path)?}
  call(json!(["protect","reset"]));
  Ok(())
+}
+
+#[test]fn delayed_tcp_sample(){
+ let p=Process{pid:9,born:1.,tool:"Test".into(),image:"Test.exe".into(),direct:true};
+ for span in [12.,12.1,15.,30.,59.9,60.,60.01,120.]{
+  let mut s=Sampler::default();
+  let eligible=s.minute_sample(&p,120,span,200_000_001);
+  assert_eq!(eligible,span<=60.);
+  assert_eq!(s.bursts.poll(120,30,200).len(),usize::from(eligible));
+ }
+ let mut s=Sampler::default();
+ s.minute_sample(&p,120,30.,200_000_000);
+ assert!(s.bursts.poll(120,30,200).is_empty());
+ s.minute_sample(&p,151,3.,1);
+ assert!(s.bursts.poll(151,30,200).is_empty());
+}
+
+#[cfg(test)] mod deep_samples {
+ use super::*;
+ fn p()->Process{Process{tool:"Case16".into(),pid:11,born:1.,image:String::new(),direct:true}}
+ #[test]fn poll_at_60s_end(){
+  let mut s=Sampler::default();
+  assert!(s.minute_sample(&p(),120,60.,200_000_001));
+  assert_eq!(s.bursts.poll(120,30,200).len(),1);
+ }
+ #[test]fn next_clock_tick_does_not_erase_threshold(){
+  let mut s=Sampler::default();
+  assert!(s.minute_sample(&p(),120,60.,200_000_001));
+  assert_eq!(s.bursts.poll(121,30,200).len(),1,"threshold was exceeded at sample time, audit processing crossed second");
+ }
+ #[test]fn two_pids_one_tool(){
+  let mut s=Sampler::default();let a=p();let mut b=p();b.pid=12;
+  for (t,n) in [(100,100_000_000),(115,100_000_000),(118,1)]{
+    s.minute_sample(if t==115{&b}else{&a},t,if t==115{15.}else{3.},n);
+    assert_eq!(s.bursts.poll(t,30,200).len(),usize::from(t==118));
+  }
+ }
+ #[test]fn user_limits_typo(){
+  assert!(settings(r#"{"60秒接收Mb":1,"当日接收MB":20,"60秒文件数":5}"#).is_err(),"typo silently accepted");
+ }
+ #[test]fn user_limits_bounds(){
+  for key in ["60秒接收MB","当日接收MB","60秒文件数"]{
+   for invalid in ["0","-1","null","123.1","false","10000000"]{
+    assert!(settings(&format!(r#"{{"{key}":{invalid}}}"#)).is_err())
+   }
+  }
+ }
 }
