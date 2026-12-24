@@ -2,9 +2,9 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.18 · Local preview
+## AI Guard Core 0.4.0-alpha.19 · Local preview
 
-Use `--model-check` for [ModelGuard reports, offline usage analysis and manual comparisons](native/CORE.en.md#modelguard-checks). Type `model on` in the monitor to subscribe to new results.
+Run `ai-guard-core.exe --model-check` for [native model checks](native/CORE.en.md#modelguard-checks), same-prompt A/B runs, local log analysis and history. No Python or separate ModelGuard installation is needed. Try `--model-check demo` offline. Active requests require confirmation and can incur fees.
 
 ## Published build 0.4.0-alpha.17 · Windows x64
 

@@ -6,6 +6,10 @@ AI Guard 会抽样进程、资源计数、网络端点和文件路径，并检�
 
 ## Portable Core · 便携版
 
+Model checks are opt-in. Offline scans read selected JSONL metadata locally. Active checks send synthetic prompts to the confirmed endpoint or client, which may charge for usage. A selected API key is read from the specified environment variable. Third-party clients may use their own accounts, tools and logs. Option P reads selected fields from local client configurations to show model and endpoint hints. Local discovery contacts loopback services only after YES. History and Markdown exports under `%LOCALAPPDATA%\AI-Guard-ModelChecks` may identify models and include usage, scores, numeric samples and comparison statistics. Remove those files separately to clear history.
+
+模型检测需主动选择。离线日志分析在本机进行。主动测试会向确认的服务或客户端发送合成题目，可能产生费用。API 密钥从指定的环境变量读取，第三方客户端可能使用自己的账号、工具和日志。选项 P 从常见客户端配置读取服务地址和型号，显示时省略地址路径。仅在输入 YES 后查询本地模型服务。`%LOCALAPPDATA%\AI-Guard-ModelChecks` 中的历史和 Markdown 摘要可能包含模型名称、用量、评分、数字样本和对比统计。如需清除历史，可单独删除这些报告。
+
 Elevated Core monitoring uses a real-time Windows ETW session for file creation on supported hosts. It retains path hashes for matched process instances in memory and does not write an ETL trace. Type `quit` to end the session.
 
 Daily receive totals are saved in `%LOCALAPPDATA%\AI-Guard-received.json`. Regular monitoring keeps recent path summaries and folder evidence in memory. Console output may contain absolute paths and remote addresses. The optional `--check-project` sample is automatically removed on close. Windows may retain audit records independently. Review your isolation and download directories separately before removal.

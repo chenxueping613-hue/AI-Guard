@@ -1,4 +1,6 @@
 //! Explicit user-mediated HTTPS staging. The isolated child never receives a network capability.
+#[path="model_http.rs"]
+pub(crate) mod model_http;
 use std::{fs::{self,File},io::{self,Read,Write,IsTerminal},path::Path,ptr::null};
 use sha2::{Sha256,Digest};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error>>;
@@ -13,6 +15,7 @@ extern "system"{
  fn WinHttpReceiveResponse(h:usize,reserved:usize)->i32;
  fn WinHttpQueryHeaders(h:usize,id:u32,name:*const u16,buf:*mut u16,len:*mut u32,index:usize)->i32;
  fn WinHttpReadData(h:usize,buf:*mut u8,size:u32,read:*mut u32)->i32;
+ fn WinHttpQueryDataAvailable(h:usize,n:*mut u32)->i32;
  fn WinHttpCloseHandle(h:usize)->i32;
 }
 struct Handle(usize);

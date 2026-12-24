@@ -1,4 +1,4 @@
-# AI Guard Core 0.4.0-alpha.18 for Windows x64
+# AI Guard Core 0.4.0-alpha.19 for Windows x64
 
 [中文指南](CORE.md)
 
@@ -6,22 +6,15 @@ Extract the ZIP and run `AI Guard - 管理员监测.cmd` for elevated monitoring
 
 ## ModelGuard checks
 
-Run `AI Guard - 模型纯净度检测.cmd` or `ai-guard-core.exe --model-check` as a standard user. The menu runs locally except for the optional external app. No session or report scanning starts by default.
+Run `ai-guard-core.exe --model-check` as a standard user. The same Rust executable handles every check. Start with `--model-check demo` for eight offline regression scenarios. They do not measure a live model or create history.
 
-1. Read the latest ModelGuard report with Windows SQLite in read-only mode. This reads the runs table in `data/modelguard.db`.
-2. Summarize Codex reasoning usage by model and effort. Missing counts are separate from explicit zeros.
-3. Check Claude replies for repeated output limits.
-4. Provide a trusted JSON export, ModelGuard DB, JSONL file or log directory.
-5. Confirm before starting a separate ModelGuard installation. Its Python and WebView2 app can discover credentials, probe local services and make billable requests.
-6. Compare answers to three generated questions manually. Paste one JSON array per model. B is optional. Core does not submit or store the answers.
-
-To link the external installation, put its absolute directory in a UTF-8 file named `ModelGuard.path` beside the executable or set `MODELGUARD_HOME` to override it. The portable ZIP excludes the other app, its accounts and its database.
-
-During monitoring, type `model` for the latest report, `model on` to watch new reports, or `model off` to unsubscribe. The worker polls every ten idle seconds for up to four newer IDs. Mock reports never trigger a notification. Reconnect after replacing the database. Use `model codex`, `model claude` or `model PATH` for a one-time local check.
-
-The scanner reads JSONL lines from the chosen directory, Codex sessions or Claude projects. Output is limited to aggregate metrics and model identifiers. It skips reparse points, network paths and lines over 1 MiB. Sampling is bounded to 64 recent files, 16 MiB per file, 64 MiB total and 20,000 records. Individual ModelGuard reports are limited to 2 MiB.
-
-Treat scores, output limits and model ID changes as clues. They cannot establish the underlying weights, model identity or quantization.
+- Use 1 for the latest report, 8 for history and Markdown export (`md`) or comparison (`ab`). Use `--model-check compare A.json B.json` for a direct comparison.
+- Options 2–4 read selected Codex or Claude logs, a local JSONL file or folder, a trusted JSON report, or the latest record of an explicitly selected legacy DB via Windows SQLite. Sampling limits are 64 recent files, 16 MiB per file, 64 MiB total and 20,000 records. Lines over 1 MiB, remote drives and reparse points are skipped. Reports are limited to 2 MiB.
+- Use 5 (`run`) with an optional completed native baseline of the same mode or 7 (`ab`) for two targets with a shared seed. The `cutoff`, `quick`, `standard` and `deep` plans send up to 7, 15, 23 and 27 Chat requests per target. Review endpoints and costs before typing RUN. Provide an environment variable name ending in `_API_KEY` or leave blank for local services. Never paste a secret.
+- Select `chat` (e.g. `http://127.0.0.1:11434/v1`), `responses`, `anthropic` or `gemini`. Include the API version in the base URL. Remote endpoints require HTTPS. Redirects are disabled. Testing a CLI requires its trusted local executable. Codex, Claude and Gemini CLI presets use the client's own configuration and permissions, which may allow tool use. A generic CLI reads stdin and writes stdout.
+- Use 6 for manual A/B questions, M for manual scoring with optional `@file` answers, or 9 for local discovery. Local Ollama and LM Studio catalogs require YES. P reads common Codex, Claude, Gemini and Continue settings for model and service hints. It displays origins without paths. Use manual entry for unsupported clients or complex configuration. Login files do not supply API keys.
+- Plans cover fixed knowledge, reasoning, trace and JSON constraints, an eight-case interval task using a restricted expression interpreter, retrieval in about 16 KB of text, structural SVG checks, number distributions, tokenizer deltas, log probabilities and stream timing. Generated scripts are never executed. Chunk spacing is only an estimate of token timing. Missing provider data limits comparisons. Scores cannot establish model identity, quantization or downgrades.
+- Reports in `%LOCALAPPDATA%\AI-Guard-ModelChecks` contain model IDs, settings, scores, statistics and numeric samples. API keys and complete replies are excluded. In the monitor type `model` for the latest report, `model on` to follow new local reports (up to four after ten idle seconds) and `model off` to stop.
 
 ## Check a project
 

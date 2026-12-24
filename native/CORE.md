@@ -1,26 +1,34 @@
-# AI Guard Core 0.4.0-alpha.18
+# AI Guard Core 0.4.0-alpha.19
 
 独立 Windows x64 控制台程序。只需 ai-guard-core.exe，无需 Python、WebView2 或 guard_core.dll。默认启动后每三秒采样，关闭窗口后停止。旧桌面程序仍使用原有兼容后台。
 
 ## 模型纯净度检测
 
-双击 **AI Guard - 模型纯净度检测.cmd**，无需管理员权限。菜单 1–4 和 6 由 Rust 在本机处理。未选择时不会扫描会话或检测库。
+普通权限双击 **AI Guard - 模型纯净度检测.cmd** 或运行 `ai-guard-core.exe --model-check`。全部检测由同一个 Rust 程序执行，无需安装 ModelGuard。按 D 可先跑 8 个离线模拟场景，不联网、不产生历史记录，也不代表真实服务的表现。
 
-| 菜单 | 用途 |
+| 菜单 | 使用方法 |
 | --- | --- |
-| 1 | 查看原版 ModelGuard 的最新报告，核对请求型号、服务端返回型号、各项分数和已有基线差异。 |
-| 2 / 3 | 分析 Codex 或 Claude 日志中的用量、重复边界值、近期变化或输出上限。未提供推理用量与明确为零分开统计。 |
-| 4 | 拖入 ModelGuard 导出的 JSON、检测库 DB、单个 JSONL 日志或日志文件夹。仅使用可信来源。 |
-| 5 | 经确认后启动另行安装的 ModelGuard。它依赖 Python 和 WebView2，可能探测本地服务、使用已配置的账号并产生 API 费用。 |
-| 6 | 按本轮随机题目手动对比 A、B 的答案。只需复制题目并粘贴单行数组，可只测 A。程序不读取剪贴板、不保存回答。 |
+| 1、8 | 查看最新报告、历史记录。选择报告后输入 `md` 导出 Markdown，或 `ab` 再选一份作对比。 |
+| 2、3、4 | 离线分析 Codex、Claude 或自选 JSONL 日志。也可打开可信的 JSON 报告，或用系统 SQLite 只读查看旧版 DB 的最新记录。 |
+| 5、7 | 主动检测单个目标或用同一题组对比两个目标。单目标可选同模式、已完成的本版主动报告作为基线。 |
+| 6、M | 手动 A/B 快测、手动评测题组。M 支持 `@文件路径` 读取多行回答，回车跳题，q 结束。 |
+| 9 | 查看已检测到的客户端、配置文件和环境变量名。输入 YES 后才查询本机 Ollama 和 LM Studio 的模型清单。 |
+| P | 按需读取 Codex、Claude、Gemini、Continue 的常见配置及相关服务环境变量，仅显示服务域名、端口和型号。不会查询账号库。复杂配置、非标准端口或其他客户端可手动填写。 |
 
-要连接原版，请将安装目录的绝对路径写到 EXE 旁的 UTF-8 文件 `ModelGuard.path`，只写一行，不带引号。也可设置 `MODELGUARD_HOME`，其优先级更高。选项 1 通过 Windows SQLite 只读查询 `data/modelguard.db` 的 runs 表，选项 5 打开该目录下的 `ModelGuard.exe`。不打包原程序、个人账号或数据库。
+主动检测可选 `cutoff` 固定知识、`quick` 快速、`standard` 标准或 `deep` 深度。Chat 接口每个目标最多分别请求 7、15、23、27 次。输入 RUN 才会发送合成题目，可能消耗额度。请核对目标、模型、调用数及密钥来源。只输入自己设置的 `_API_KEY` 结尾的环境变量名，勿粘贴密钥。无需密钥直接回车。不会从登录文件提取密钥。
 
-监测中输入 `model` 查看最近报告。输入 `model on` 订阅之后新增的报告，空闲时每 10 秒读取至多 4 条，异常时发出复核提醒，模拟报告不弹窗。输入 `model off` 停止订阅。订阅只跟踪本次会话的递增记录 ID，替换数据库后请重新订阅。也可输入 `model codex`、`model claude` 或 `model 文件路径`。独立运行可用 `--model-check latest`、`--model-check manual` 或 `--model-check "本机路径"`。
+- `chat` 可用 OpenAI 兼容服务，如 `http://127.0.0.1:11434/v1`。`responses`、`anthropic`、`gemini` 分别填写带版本的服务基址，例如 `https://api.openai.com/v1`、`https://api.anthropic.com/v1`、`https://generativelanguage.googleapis.com/v1beta`。非本机地址只接受 HTTPS，禁止重定向。
+- `codex`、`claude`、`gemini-cli`、`cli` 仅用于测试对应的已安装客户端。选择可信 EXE，客户端使用自己的配置、账号和权限，可能运行工具。通用 CLI 从标准输入读题并向标准输出写回答。
+- 题组按模式和接口提供知识题、逻辑和代码追踪、JSON 约束、区间算法 8 用例、约 16 KB 干扰文本检索、SVG 结构、随机数分布、分词与概率差分、首文本和流式块间隔。编程题用 Rust 解释受限 JSON 表达式，绝不执行模型生成的脚本。SVG 不渲染。流式块间隔并非逐个词元耗时。缺失的概率、用量等数据无法用于相应对比。
+- 历史目录为 `%LOCALAPPDATA%\AI-Guard-ModelChecks`。本机 JSON 包含模型名、分数、参数、统计量和数字样本，不写入密钥、对话或完整回答。监测窗口输入 `model on` 订阅后续新增报告，每次空闲 10 秒最多读取 4 条，`model off` 停止订阅。输入 `model` 查看最新报告。未选择时不扫描会话。
+- 日志按最近 64 个文件、单文件 16 MiB、合计 64 MiB、2 万条记录限制抽样。跳过网络盘、重解析点和超过 1 MiB 的行。单份报告上限 2 MiB。固定知识题有时间范围，模型别名、推理档位、采样波动或接口限制均可影响判断。主动对比不同声明型号时只展示两者差异。固定知识题低分需要同型号历史高分作参照才会影响降档判断。异常仅提示复核，不能证明换模、降档或量化。
 
-日志入口按选择读取 `CODEX_HOME\sessions`（默认 `%USERPROFILE%\.codex\sessions`）或 `%USERPROFILE%\.claude\projects`。解析日志行时会接触文本，但只输出统计和模型标识。仅支持本机固定磁盘，跳过重解析点。按文件修改时间选取最近至多 64 个 JSONL 文件，每个最多读取末尾 16 MiB，合计至多 64 MiB、2 万条记录。超过 1 MiB 的行跳过。单份报告最大 2 MiB。
-
-报告中的分数来自 ModelGuard。型号别名、提示难度、推理档位、采样误差和客户端上限都可能影响结果。异常是复核线索，不能单独证明模型被替换、降档或量化。
+```powershell
+.\ai-guard-core.exe --model-check demo
+.\ai-guard-core.exe --model-check run
+.\ai-guard-core.exe --model-check ab
+.\ai-guard-core.exe --model-check compare A.json B.json
+```
 
 ## 第一次使用
 

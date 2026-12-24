@@ -55,7 +55,9 @@ $report = Join-Path $root ("fixture-" + [guid]::NewGuid().ToString('N') + ".json
 try {
     Set-Content -LiteralPath $report -Encoding utf8 -Value '{"target":{"provider":"mock","model":"fixture","api_key":"SENTINEL"},"verdict":"HEALTHY","telemetry":{"total_calls":1,"success_calls":1,"returned_models":{"fixture-mini":1}}}'
     $model = & $exe --model-check $report | Out-String
-    if ($LASTEXITCODE -or !$model.Contains('fixture-mini') -or $model.Contains('SENTINEL')) { throw 'ModelGuard bridge check failed' }
+    if ($LASTEXITCODE -or !$model.Contains('fixture-mini') -or $model.Contains('SENTINEL')) { throw 'Model report check failed' }
+    $demo = & $exe --model-check demo | Out-String
+    if ($LASTEXITCODE -or !$demo.Contains('8/8')) { throw 'Offline model regression failed' }
 } finally {
     if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
 }

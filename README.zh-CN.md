@@ -2,9 +2,9 @@
 
 [English](README.md) · [隐私](PRIVACY.md) · [安全反馈](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## AI Guard Core 0.4.0-alpha.18 · 本地测试版
+## AI Guard Core 0.4.0-alpha.19 · 本地测试版
 
-双击 **AI Guard - 模型纯净度检测.cmd** 查看 ModelGuard 报告、离线分析 Codex 和 Claude 日志，或手动对比模型回答。监测中输入 `model on` 可订阅新报告。[连接与使用说明](native/CORE.md#模型纯净度检测)
+双击 **AI Guard - 模型纯净度检测.cmd**，可做主动检测、双模型同题对比、离线日志分析和历史报告对比。检测已集成到 Rust 主程序，无需安装 Python 或原版 ModelGuard。按 D 运行离线自检，主动请求须确认，可能消耗额度。[使用说明](native/CORE.md#模型纯净度检测)
 
 ## 已发布版本 0.4.0-alpha.17 · Windows x64
 

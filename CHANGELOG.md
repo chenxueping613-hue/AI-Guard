@@ -1,3 +1,10 @@
+# Core 0.4.0-alpha.19 · Local preview
+
+- Run model probes and scoring inside the Rust executable. Compare two targets, reuse a baseline, export a summary or inspect local logs. Older reports remain available through explicit import.
+- Add an offline eight-scenario regression demo. Require confirmation for active requests. Evaluate restricted expressions locally instead of executing generated code.
+
+模型检测已集成到 Rust 主程序，增加主动检测、同题双目标对照、历史基线、手动评测和离线自检。无需安装 Python 或原版程序。
+
 # Core 0.4.0-alpha.17
 
 - Attribute new files to monitored processes through real-time Windows ETW. Deduplicate paths shared with audited writes and report collection status in `health`.

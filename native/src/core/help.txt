@@ -2,7 +2,13 @@ AI Guard Core · Windows 本地监测
   ai-guard-core.exe [监测选项]           持续观察，输入 quit 退出
   --version                             显示版本号
   --model-check                         打开模型纯净度检测菜单
-  --model-check latest | codex | claude   查看 ModelGuard 最近报告或离线分析指定日志
+  --model-check demo                    完全离线运行 8 组模拟检查
+  --model-check run | ab                主动单目标检测或同题 A/B 检测，确认后发起
+  --model-check history | latest        查看本机历史、导出摘要或读取最近报告
+  --model-check compare A.json B.json   比较参考报告 A 与待测报告 B
+  --model-check discover                仅检查客户端、配置路径与环境变量是否存在
+  --model-check profiles                本地读取客户端配置，仅列出服务域名和型号
+  --model-check codex | claude          离线分析指定日志
   --model-check FILE_OR_DIR             报告 JSON、检测库 DB、会话 JSONL 或日志目录
   --model-check manual                  本地生成三道题，手动对照两份回答
   --once                                采样两轮后退出

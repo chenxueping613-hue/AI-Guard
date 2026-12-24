@@ -7,7 +7,7 @@ pub struct Report {
     pub notification: Option<Event>,
 }
 
-fn same_model(requested: &str, returned: &str) -> bool {
+pub(super) fn same_model(requested: &str, returned: &str) -> bool {
     let normalized = |s: &str| {
         s.trim()
             .rsplit('/')
@@ -89,6 +89,9 @@ pub fn parse(data: &[u8]) -> Outcome<Report> {
         "MODEL_MISMATCH_OR_SWAPPED" => ("模型一致性需复核", true),
         "SUSPECTED_TRUNCATION" => ("疑似截断", true),
         "SUSPECTED_DEGRADED" => ("能力或分布变化", true),
+        "PARTIAL" => ("检测未完成，证据不足", false),
+        "KNOWLEDGE_UNCERTAIN" => ("知识题需复核，缺少同型号参考", false),
+        "HEALTHY" if v["cross_target"] == true => ("跨型号对照完成", false),
         "HEALTHY" if !signs.is_empty() => ("基线发生变化", true),
         "HEALTHY" if ok < total => ("部分请求失败，结果有限", false),
         "HEALTHY" => ("本轮未发现明显异常", false),
@@ -100,11 +103,11 @@ pub fn parse(data: &[u8]) -> Outcome<Report> {
         _ => "探测报告",
     };
     let mut summary = format!(
-        "ModelGuard · {mode} · {reason}\n  请求 {requested} · 返回 {models}\n  成功 {ok}/{total}"
+        "模型检测 · {mode} · {reason}\n  请求 {requested} · 返回 {models}\n  成功 {ok}/{total}"
     );
     if ok > 0 {
         if let Some(n) = score(&v["overall_score"]) {
-            summary += &format!(" · 原报告综合评分 {n:.1}/100")
+            summary += &format!(" · 综合评分 {n:.1}/100")
         }
         let mut parts = vec![];
         for (key, title) in [
@@ -129,10 +132,11 @@ pub fn parse(data: &[u8]) -> Outcome<Report> {
             summary += "\n  未提供基线对比"
         }
     }
+    summary += &super::engine::extra(&v);
     summary += "\n仅供排查，接口自报型号和测试分数不能证明底层模型身份。";
     let notification = (warning && !mock).then(|| {
         Event::new(
-            "ModelGuard",
+            "模型检测",
             Kind::Model {
                 reason: reason.to_owned(),
                 model: requested,

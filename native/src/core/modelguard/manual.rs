@@ -2,7 +2,7 @@
 use super::{input, Outcome};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-fn candy(c: [u32; 3], s: [u32; 3]) -> u32 {
+pub(super) fn candy(c: [u32; 3], s: [u32; 3]) -> u32 {
     // With no valid pair either a shape lacks both flavours, or one flavour is absent.
     let mut best = u32::MAX;
     for circles in (c[2] + 1)..=c.iter().sum() {
@@ -17,7 +17,7 @@ fn candy(c: [u32; 3], s: [u32; 3]) -> u32 {
     best
 }
 
-fn trace(values: &[u32], m: u32) -> u32 {
+pub(super) fn trace(values: &[u32], m: u32) -> u32 {
     let mut acc = 7;
     for (i, &v) in values.iter().enumerate() {
         let i = i as u32;

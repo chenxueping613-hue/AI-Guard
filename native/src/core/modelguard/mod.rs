@@ -1,8 +1,21 @@
-//! ModelGuard interoperability. Ordinary monitoring never discovers or reads user logs.
+//! Native model checks and optional legacy report import. Ordinary monitoring never discovers or reads user logs.
+mod active;
+#[cfg(test)]
+mod checks;
 mod database;
+mod demo;
+mod engine;
+mod fixtures;
+mod history;
+mod intervals;
 mod logs;
 mod manual;
+mod metrics;
+mod probes;
+mod profiles;
+mod provider;
 mod report;
+mod wire;
 use super::{Event, Outcome};
 use std::{
     fs,
@@ -78,31 +91,6 @@ fn read(path: &Path, max: u64) -> Outcome<Vec<u8>> {
     Ok(bytes)
 }
 
-fn home() -> Outcome<PathBuf> {
-    let path = if let Some(h) = std::env::var_os("MODELGUARD_HOME") {
-        PathBuf::from(h)
-    } else {
-        let cfg = std::env::current_exe()?.with_file_name("ModelGuard.path");
-        if !cfg.try_exists()? {
-            return Err(
-                "未绑定原程序，请在 ModelGuard.path 填写安装目录，或直接指定导出的 JSON".into(),
-            );
-        }
-        let bytes = read(&cfg, 2048)?;
-        PathBuf::from(
-            std::str::from_utf8(&bytes)?
-                .trim_start_matches('\u{feff}')
-                .trim(),
-        )
-    };
-    if !path.is_absolute() {
-        return Err("请填写 ModelGuard 绝对路径".into());
-    }
-    local(&path)
-}
-fn db() -> Outcome<PathBuf> {
-    Ok(home()?.join("data/modelguard.db"))
-}
 fn inspect(input: &str) -> Outcome<String> {
     let dir = |key: &str| -> Outcome<PathBuf> {
         Ok(std::env::var_os(key).ok_or("用户目录未知")?.into())
@@ -114,7 +102,10 @@ fn inspect(input: &str) -> Outcome<String> {
             .unwrap_or(dir("USERPROFILE")?.join(".codex"))
             .join("sessions"),
         "claude" => dir("USERPROFILE")?.join(".claude/projects"),
-        "latest" => db()?,
+        "latest" => match history::latest()? {
+            Some((_, p)) => p,
+            None => return Ok("暂无本机报告，请先完成主动检测或手动评测。".into()),
+        },
         "" => return Err("请指定检测目标".into()),
         s => PathBuf::from(s),
     };
@@ -126,7 +117,7 @@ fn inspect(input: &str) -> Outcome<String> {
     match ext.as_str() {
         "db" => match database::page(&p, None)?.pop() {
             Some((id, data)) => Ok(format!("#{id} {}", report::parse(&data)?.summary)),
-            None => Ok("检测库还没有记录。请先在 ModelGuard 运行一次测试。".into()),
+            None => Ok("检测库还没有记录。可在菜单 5 创建新检测。".into()),
         },
         "json" => Ok(report::parse(&read(&p, 2 * 1024 * 1024)?)?.summary),
         _ => logs::run(&p),
@@ -139,29 +130,31 @@ fn input(prompt: &str) -> Outcome<String> {
     io::stdin().read_line(&mut line)?;
     Ok(line.trim().trim_matches('"').to_owned())
 }
-fn launch() -> Outcome<()> {
-    if unsafe { IsUserAnAdmin() } != 0 {
-        return Err("请从普通权限窗口打开原程序".into());
-    }
-    let folder = home()?;
-    let exe = local(&folder.join("ModelGuard.exe"))?;
-    local(&folder.join("desktop_app.py"))?;
-    println!(
-        "原程序将使用 Python，可能发现本机配置并探测本地服务。主动调用模型可能收费。\n{}",
-        exe.display()
-    );
-    if input("确认信任该目录并启动？输入 YES 继续 > ")? == "YES" {
-        std::process::Command::new(exe)
-            .current_dir(folder)
-            .spawn()?;
-        println!("已调用 ModelGuard 启动器，完成检测后按 1 查看结果。");
-    }
-    Ok(())
-}
 pub fn command(args: Vec<String>) -> Outcome<()> {
     match args.as_slice() {
+        [cmd] if cmd=="demo"=>{println!("{}",demo::run()?);return Ok(())}
         [cmd] if cmd == "manual" => {
             println!("{}", manual::run()?);
+            return Ok(());
+        }
+        [cmd] if cmd == "run" || cmd == "ab" => {
+            println!("{}", active::run(cmd == "ab")?);
+            return Ok(());
+        }
+        [cmd] if cmd == "discover" => {
+            println!("{}", provider::discover(false)?);
+            return Ok(());
+        }
+        [cmd] if cmd == "profiles" => {
+            println!("{}", profiles::list()?);
+            return Ok(());
+        }
+        [cmd] if cmd == "history" => {
+            println!("{}", history::browse()?);
+            return Ok(());
+        }
+        [cmd, rest @ ..] if cmd == "compare" => {
+            println!("{}", active::compare(rest)?);
             return Ok(());
         }
         [path] => {
@@ -169,21 +162,29 @@ pub fn command(args: Vec<String>) -> Outcome<()> {
             return Ok(());
         }
         [] => {}
-        _ => return Err("用法：--model-check [latest|codex|claude|manual|文件或日志目录]".into()),
+        _ => return Err("用法：--model-check [run|ab|history|compare A B|demo|discover|profiles|latest|codex|claude|manual|本地路径]".into()),
     }
     loop {
-        println!("\n  AI GUARD   /   ModelGuard    模型纯净度检测\n\n  1   查看最近一次 ModelGuard 检测\n  2   离线分析 Codex 会话用量\n  3   离线分析 Claude 会话用量\n  4   打开 JSON 报告、JSONL 日志或检测库\n  5   启动原版 ModelGuard，进行主动测试\n  6   本地出题，手动对比 A / B 回答\n  0   退出\n\n  仅按选择读取。选项 1–4、6 不调用模型。");
+        println!("\n  AI GUARD   /   MODEL CHECK    模型纯净度检测\n\n  1   查看本机最新报告\n  2   离线分析 Codex 会话用量\n  3   离线分析 Claude 会话用量\n  4   打开 JSON 报告、JSONL 日志或检测库\n  5   主动检测 · 本机或远程 API / CLI\n  6   手动 A/B 快测          7   主动双目标对照\n  8   历史 / 基线对比 / 导出   9   发现本机客户端\n  M   手动评测完整题组       D   离线自检（模拟）\n  P   读取本机配置中的服务域名和型号\n  0   退出\n\n  仅按选择读取。主动检测前会显示请求数，默认不发送。");
         let key = input("选择 > ")?;
         let result = match key.as_str() {
             "1" => inspect("latest"),
             "2" => inspect("codex"),
             "3" => inspect("claude"),
             "4" => inspect(&input("拖入文件或日志目录，按回车 > ")?),
-            "5" => launch().map(|_| String::new()),
+            "5" => active::run(false),
+            "7" => active::run(true),
+            "8" => history::browse(),
+            "9" => provider::discover(
+                input("是否查询本机 Ollama / LM Studio 模型清单？输入 YES 同意 > ")? == "YES",
+            ),
+            "m" | "M" => history::manual_suite(),
+            "p" | "P" => profiles::list(),
+            "d" | "D" => demo::run(),
             "6" => manual::run(),
             "0" | "" => break,
             _ => {
-                println!("请选择 0–5");
+                println!("请选择 0–9、M、P 或 D");
                 continue;
             }
         };
@@ -205,7 +206,7 @@ impl Worker {
         let (commands, rx) = mpsc::sync_channel::<String>(4);
         let (tx, notices) = mpsc::sync_channel(8);
         thread::spawn(move || {
-            let mut cursor: Option<(PathBuf, i64)> = None;
+            let mut cursor: Option<u64> = None;
             loop {
                 let cmd = if cursor.is_some() {
                     rx.recv_timeout(Duration::from_secs(10))
@@ -216,21 +217,18 @@ impl Worker {
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                     Ok(s) if s == "off" => {
                         cursor = None;
-                        println!("ModelGuard 新报告订阅已关闭")
+                        println!("模型检测新报告订阅已关闭")
                     }
                     Ok(s) if s == "on" => {
                         if cursor.is_some() {
-                            println!("已订阅 ModelGuard");
+                            println!("已订阅模型检测");
                             continue;
                         }
-                        match db().and_then(|p| {
-                            let latest = database::page(&p, None)?.pop().map_or(0, |r| r.0);
-                            Ok((p, latest))
-                        }) {
+                        match history::latest().map(|row| row.map_or(0, |r| r.0)) {
                             Ok(start) => {
                                 println!(
-                                    "已订阅 ModelGuard 新报告 · 从 #{} 之后开始 · model off 停止",
-                                    start.1
+                                    "已订阅 模型检测新报告 · 从 #{} 之后开始 · model off 停止",
+                                    start
                                 );
                                 cursor = Some(start)
                             }
@@ -242,18 +240,21 @@ impl Worker {
                         Err(e) => eprintln!("模型检测未完成 · {e}"),
                     },
                     Err(mpsc::RecvTimeoutError::Timeout) => {
-                        let Some((path, id)) = &mut cursor else {
+                        let Some(id) = &mut cursor else {
                             continue;
                         };
-                        match database::page(path, Some(*id)) {
+                        match history::records() {
                             Err(e) => {
-                                eprintln!("ModelGuard 读取暂停 · {e} · 输入 model on 重试");
+                                eprintln!("模型报告读取暂停 · {e} · 输入 model on 重试");
                                 cursor = None
                             }
                             Ok(records) => {
-                                for (n, data) in records {
+                                let last = *id;
+                                for (n, path) in records.into_iter().filter(|r| r.0 > last).take(4)
+                                {
                                     *id = n;
-                                    match report::parse(&data) {
+                                    match read(&path, 2097152).and_then(|data| report::parse(&data))
+                                    {
                                         Ok(r) => {
                                             println!("#{n} {}", r.summary);
                                             if let Some(event) = r.notification {

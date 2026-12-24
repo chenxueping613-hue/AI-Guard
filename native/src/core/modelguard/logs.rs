@@ -21,6 +21,8 @@ struct Group {
     missing: usize,
     claude: usize,
     limited: usize,
+    thinking: usize,
+    output: Vec<u64>,
 }
 impl Group {
     fn describe(&self) -> String {
@@ -30,9 +32,20 @@ impl Group {
             } else {
                 ""
             };
+            let mut values = self.output.clone();
+            values.sort_unstable();
+            let percentile = if values.is_empty() {
+                "未提供输出用量".into()
+            } else {
+                format!(
+                    "输出 P50 {} / P90 {}",
+                    values[values.len() / 2],
+                    values[values.len() * 9 / 10]
+                )
+            };
             return format!(
-                "回复 {} · 达到 max_tokens 上限 {} 次{warn}",
-                self.claude, self.limited
+                "回复 {} · 达到 max_tokens 上限 {} 次{warn} · 包含思考块 {} · {percentile}",
+                self.claude, self.limited, self.thinking
             );
         }
         let n = self.samples.len();
@@ -175,6 +188,15 @@ impl Scan {
         let g = self.groups.entry(key).or_default();
         if claude {
             g.claude += 1;
+            if let Some(n) = msg["usage"]["output_tokens"].as_u64() {
+                g.output.push(n)
+            }
+            if msg["content"].as_array().is_some_and(|xs| {
+                xs.iter()
+                    .any(|x| x["type"] == "thinking" || x["type"] == "redacted_thinking")
+            }) {
+                g.thinking += 1
+            }
             if msg["stop_reason"] == "max_tokens" {
                 g.limited += 1;
             }
