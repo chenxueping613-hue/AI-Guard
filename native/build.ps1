@@ -25,6 +25,7 @@ try {
             Copy-Item -LiteralPath $exe,$manifest,"CORE.md","CORE.en.md","src/core/rules.example.json","src/core/提醒设置.json" -Destination $bundle.FullName
             Copy-Item -LiteralPath portable/monitor.cmd -Destination (Join-Path $OutputDir "AI Guard - 管理员监测.cmd")
             Copy-Item -LiteralPath portable/settings.cmd -Destination (Join-Path $OutputDir "修改提醒设置.cmd")
+            Copy-Item -LiteralPath portable/model.cmd -Destination (Join-Path $OutputDir "AI Guard - 模型纯净度检测.cmd")
             if ((Get-FileHash -LiteralPath (Join-Path $OutputDir "ai-guard-core.exe")).Hash -ne $digest) { throw "Bundle mismatch" }
             Write-Output $bundle.FullName
         }

@@ -1,8 +1,27 @@
-# AI Guard Core 0.4.0-alpha.17 for Windows x64
+# AI Guard Core 0.4.0-alpha.18 for Windows x64
 
 [中文指南](CORE.md)
 
 Extract the ZIP and run `AI Guard - 管理员监测.cmd` for elevated monitoring. The launcher uses Windows PowerShell. The Rust executable runs without Python. Run `ai-guard-core.exe --help` for commands. Type `quit` to exit. Keep one monitor running per account.
+
+## ModelGuard checks
+
+Run `AI Guard - 模型纯净度检测.cmd` or `ai-guard-core.exe --model-check` as a standard user. The menu runs locally except for the optional external app. No session or report scanning starts by default.
+
+1. Read the latest ModelGuard report with Windows SQLite in read-only mode. This reads the runs table in `data/modelguard.db`.
+2. Summarize Codex reasoning usage by model and effort. Missing counts are separate from explicit zeros.
+3. Check Claude replies for repeated output limits.
+4. Provide a trusted JSON export, ModelGuard DB, JSONL file or log directory.
+5. Confirm before starting a separate ModelGuard installation. Its Python and WebView2 app can discover credentials, probe local services and make billable requests.
+6. Compare answers to three generated questions manually. Paste one JSON array per model. B is optional. Core does not submit or store the answers.
+
+To link the external installation, put its absolute directory in a UTF-8 file named `ModelGuard.path` beside the executable or set `MODELGUARD_HOME` to override it. The portable ZIP excludes the other app, its accounts and its database.
+
+During monitoring, type `model` for the latest report, `model on` to watch new reports, or `model off` to unsubscribe. The worker polls every ten idle seconds for up to four newer IDs. Mock reports never trigger a notification. Reconnect after replacing the database. Use `model codex`, `model claude` or `model PATH` for a one-time local check.
+
+The scanner reads JSONL lines from the chosen directory, Codex sessions or Claude projects. Output is limited to aggregate metrics and model identifiers. It skips reparse points, network paths and lines over 1 MiB. Sampling is bounded to 64 recent files, 16 MiB per file, 64 MiB total and 20,000 records. Individual ModelGuard reports are limited to 2 MiB.
+
+Treat scores, output limits and model ID changes as clues. They cannot establish the underlying weights, model identity or quantization.
 
 ## Check a project
 

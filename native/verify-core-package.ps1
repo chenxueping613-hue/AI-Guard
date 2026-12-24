@@ -18,6 +18,7 @@ $files = @{
     'CORE.en.md' = 'CORE.en.md'
     'AI Guard - 管理员监测.cmd' = 'portable/monitor.cmd'
     '修改提醒设置.cmd' = 'portable/settings.cmd'
+    'AI Guard - 模型纯净度检测.cmd' = 'portable/model.cmd'
     'rules.example.json' = 'src/core/rules.example.json'
     '提醒设置.json' = 'src/core/提醒设置.json'
 }
@@ -49,6 +50,15 @@ if ($LASTEXITCODE -ne 0 -or !$sample.Contains("AI Guard Core $($version.Matches[
     throw 'Core --once failed or packaged version mismatch'
 }
 if (($sample -split "\[监测体检\]").Count -lt 3) { throw 'Core did not report both monitoring samples' }
+# Exercise the JSON bridge without opening any local accounts or session directories.
+$report = Join-Path $root ("fixture-" + [guid]::NewGuid().ToString('N') + ".json")
+try {
+    Set-Content -LiteralPath $report -Encoding utf8 -Value '{"target":{"provider":"mock","model":"fixture","api_key":"SENTINEL"},"verdict":"HEALTHY","telemetry":{"total_calls":1,"success_calls":1,"returned_models":{"fixture-mini":1}}}'
+    $model = & $exe --model-check $report | Out-String
+    if ($LASTEXITCODE -or !$model.Contains('fixture-mini') -or $model.Contains('SENTINEL')) { throw 'ModelGuard bridge check failed' }
+} finally {
+    if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
+}
 # A directory snapshot can show new names without identifying a source.
 # Start the real EXE, wait for the baseline, then extract 30 local files.
 $scratch = Join-Path (Split-Path -Parent $root) ("check-" + [guid]::NewGuid().ToString('N'))

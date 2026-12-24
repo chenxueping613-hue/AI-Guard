@@ -4,6 +4,7 @@ use std::fmt::{self, Display, Formatter};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
+    Model { reason: String, model: String },
     Created { pid:u32, paths:usize, created:usize, received:Option<u64> },
     Writes {
         pid: u32,
@@ -48,6 +49,7 @@ impl Event {
     }
     pub fn tag(&self) -> &'static str {
         match &self.kind {
+            Kind::Model { .. } => "模型复核",
             Kind::Created { .. } => "新建与写入",
             Kind::Writes { .. } => "批量写入",
             Kind::Minute { .. } => "大量接收",
@@ -61,6 +63,7 @@ impl Event {
     }
     pub fn lines(&self) -> (String, String) {
         match &self.kind {
+            Kind::Model { reason, model } => (reason.clone(),format!("请求 {model} · 请核对原报告")),
             Kind::Created {pid,paths,created,received} => (
                 format!("60 秒内 {paths} 个路径 · 新建 {created} 个"),
                 format!("PID {pid} · {}", rx(*received)),
@@ -118,6 +121,7 @@ impl Display for Event {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{} · ", self.source)?;
         match &self.kind {
+            Kind::Model { reason,model } => write!(f,"模型复核 · {reason} · 请求 {model}"),
             Kind::Created {pid,paths,created,received} => write!(f,
                 "新建与写入 · PID {pid} · 60 秒内 {paths} 个不同路径 · 新建 {created} 个 · {}", rx(*received)),
             Kind::Writes {

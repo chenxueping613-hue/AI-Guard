@@ -2,7 +2,11 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.17 · Windows x64
+## AI Guard Core 0.4.0-alpha.18 · Local preview
+
+Use `--model-check` for [ModelGuard reports, offline usage analysis and manual comparisons](native/CORE.en.md#modelguard-checks). Type `model on` in the monitor to subscribe to new results.
+
+## Published build 0.4.0-alpha.17 · Windows x64
 
 **Which AI process just created all those files?** AI Guard Core is a local Rust monitor that runs without Python. On supported Windows systems, an elevated monitor uses real-time ETW events to identify the process creating files, even when file system auditing is off.
 

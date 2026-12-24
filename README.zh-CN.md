@@ -2,7 +2,11 @@
 
 [English](README.md) · [隐私](PRIVACY.md) · [安全反馈](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## AI Guard Core 0.4.0-alpha.17 · Windows x64
+## AI Guard Core 0.4.0-alpha.18 · 本地测试版
+
+双击 **AI Guard - 模型纯净度检测.cmd** 查看 ModelGuard 报告、离线分析 Codex 和 Claude 日志，或手动对比模型回答。监测中输入 `model on` 可订阅新报告。[连接与使用说明](native/CORE.md#模型纯净度检测)
+
+## 已发布版本 0.4.0-alpha.17 · Windows x64
 
 **哪个 AI 进程批量创建了文件？** AI Guard Core 是本地运行的 Rust 监测工具，无需安装 Python。在支持的 Windows 系统上，以管理员身份启动后，Core 通过实时 ETW 事件识别新建文件的进程，即使没有开启文件系统审核也能收到批量新建提醒。
 

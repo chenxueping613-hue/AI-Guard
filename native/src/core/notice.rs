@@ -44,7 +44,7 @@ fn priority(e:&Event)->u8{
  match e.kind{
   Kind::Sensitive{cross:true,..}=>3,
   Kind::Sensitive{..}|Kind::MonitorError(_)=>2,
-  Kind::Minute{..}|Kind::Daily{..}=>1,
+  Kind::Minute{..}|Kind::Daily{..}|Kind::Model{..}=>1,
   _=>0,
  }
 }
@@ -55,6 +55,7 @@ fn same(a:&Event,b:&Event)->bool{
   (Kind::Writes{pid:x,..},Kind::Writes{pid:y,..})=>x==y,
   (Kind::Sensitive{pid:x,cross:c,target:s,..},Kind::Sensitive{pid:y,cross:d,target:t,..})=>x==y&&c==d&&s==t,
   (Kind::MonitorError(x),Kind::MonitorError(y))=>x==y,
+  (Kind::Model{..},Kind::Model{..})=>a.kind==b.kind,
   (Kind::Minute{..},Kind::Minute{..})|(Kind::Daily{..},Kind::Daily{..})|(Kind::NewNames{..},Kind::NewNames{..})=>true,
   _=>false,
  }

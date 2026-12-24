@@ -1,6 +1,7 @@
 mod audit;
 mod creations;
 mod health;
+mod modelguard;
 mod event;
 use event::{Event,Kind};
 mod endpoints;
@@ -214,6 +215,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
  let mut limits=[100,100,10,20,0];
  while let Some(arg)=args.next(){
   match arg.as_str(){
+   "--model-check"=>return modelguard::command(args.collect()),
    "--version"|"-V"=>{println!("AI Guard Core {}",env!("CARGO_PKG_VERSION"));return Ok(())}
    "--fixture-worker"=>return Ok(selfcheck::worker()?),
    "--check-isolation"=>{
@@ -315,6 +317,8 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
  let (tx,rx)=mpsc::sync_channel(16);
  thread::spawn(move||for s in io::stdin().lock().lines().map_while(Result::ok){if tx.send(s).is_err(){break}});
  let desktop=notice::worker();
+ if !once {println!("model 查看纯净度报告 · model on / off 订阅或停止新报告 · model codex / claude 离线分析")}
+ let mut models:Option<modelguard::Worker>=None;
  let mut last=Instant::now();
  let mut creation=if recheck{None}else{match creations::Monitor::start(){
   Ok(m)=>{println!("新建文件归属 · 已启用 Windows ETW");Some(m)}
@@ -357,6 +361,7 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    saved=Instant::now();
   }
   notices.extend(sampler.watch.notices());
+  if let Some(m)=&models{notices.extend(m.notices.try_iter())}
   for msg in notices{
    println!("\x07[提醒] {msg}");
    let trend=if msg.traffic(){sampler.trends.get(&msg.source).cloned().unwrap_or_default()}else{vec![]};
@@ -378,6 +383,12 @@ fn run(mut args:impl Iterator<Item=String>,load:impl FnOnce()->Outcome<String>)-
    let fields:Vec<_>=line.split_whitespace().collect();
    match fields.as_slice(){
     ["net"]=>sampler.endpoints.print(),
+    ["model",..] if !once=>{
+     let source=line.trim_start()["model".len()..].trim().trim_matches('"');
+     if models.get_or_insert_with(modelguard::Worker::start).commands.try_send(source.into()).is_err(){
+      eprintln!("模型检测忙，请稍后重试")
+     }
+    }
     ["health"]=>{health.print(true);println!("新建文件归属 · {}",if creation.is_some(){"ETW 运行中"}else{"不可用"})},
     ["usage"]=>sampler.watch.report(),
     ["quit"]=>break 'outer,

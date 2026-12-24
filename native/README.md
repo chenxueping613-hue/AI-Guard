@@ -1,4 +1,6 @@
-# AI Guard Core 0.4.0-alpha.17
+# AI Guard Core 0.4.0-alpha.18
+
+This local build adds [ModelGuard checks](CORE.en.md#modelguard-checks). The published alpha.17 downloads below predate this feature.
 
 Verify the unsigned Windows package against SHA256SUMS.txt before extracting it.
 

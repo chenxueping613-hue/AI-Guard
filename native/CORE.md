@@ -1,6 +1,26 @@
-# AI Guard Core 0.4.0-alpha.17
+# AI Guard Core 0.4.0-alpha.18
 
 独立 Windows x64 控制台程序。只需 ai-guard-core.exe，无需 Python、WebView2 或 guard_core.dll。默认启动后每三秒采样，关闭窗口后停止。旧桌面程序仍使用原有兼容后台。
+
+## 模型纯净度检测
+
+双击 **AI Guard - 模型纯净度检测.cmd**，无需管理员权限。菜单 1–4 和 6 由 Rust 在本机处理。未选择时不会扫描会话或检测库。
+
+| 菜单 | 用途 |
+| --- | --- |
+| 1 | 查看原版 ModelGuard 的最新报告，核对请求型号、服务端返回型号、各项分数和已有基线差异。 |
+| 2 / 3 | 分析 Codex 或 Claude 日志中的用量、重复边界值、近期变化或输出上限。未提供推理用量与明确为零分开统计。 |
+| 4 | 拖入 ModelGuard 导出的 JSON、检测库 DB、单个 JSONL 日志或日志文件夹。仅使用可信来源。 |
+| 5 | 经确认后启动另行安装的 ModelGuard。它依赖 Python 和 WebView2，可能探测本地服务、使用已配置的账号并产生 API 费用。 |
+| 6 | 按本轮随机题目手动对比 A、B 的答案。只需复制题目并粘贴单行数组，可只测 A。程序不读取剪贴板、不保存回答。 |
+
+要连接原版，请将安装目录的绝对路径写到 EXE 旁的 UTF-8 文件 `ModelGuard.path`，只写一行，不带引号。也可设置 `MODELGUARD_HOME`，其优先级更高。选项 1 通过 Windows SQLite 只读查询 `data/modelguard.db` 的 runs 表，选项 5 打开该目录下的 `ModelGuard.exe`。不打包原程序、个人账号或数据库。
+
+监测中输入 `model` 查看最近报告。输入 `model on` 订阅之后新增的报告，空闲时每 10 秒读取至多 4 条，异常时发出复核提醒，模拟报告不弹窗。输入 `model off` 停止订阅。订阅只跟踪本次会话的递增记录 ID，替换数据库后请重新订阅。也可输入 `model codex`、`model claude` 或 `model 文件路径`。独立运行可用 `--model-check latest`、`--model-check manual` 或 `--model-check "本机路径"`。
+
+日志入口按选择读取 `CODEX_HOME\sessions`（默认 `%USERPROFILE%\.codex\sessions`）或 `%USERPROFILE%\.claude\projects`。解析日志行时会接触文本，但只输出统计和模型标识。仅支持本机固定磁盘，跳过重解析点。按文件修改时间选取最近至多 64 个 JSONL 文件，每个最多读取末尾 16 MiB，合计至多 64 MiB、2 万条记录。超过 1 MiB 的行跳过。单份报告最大 2 MiB。
+
+报告中的分数来自 ModelGuard。型号别名、提示难度、推理档位、采样误差和客户端上限都可能影响结果。异常是复核线索，不能单独证明模型被替换、降档或量化。
 
 ## 第一次使用
 
