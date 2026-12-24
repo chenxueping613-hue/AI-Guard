@@ -86,10 +86,13 @@ pub fn pick(prompt: &str) -> Outcome<Option<PathBuf>> {
     for (i, (id, p)) in list.iter().rev().take(10).enumerate() {
         if let Ok(v) = load(p) {
             println!(
-                "  {} · {id} · {} · {:.1} 分 · {}",
+                "  {} · {id} · {} · {} · {}",
                 i + 1,
                 super::label(v["target"]["model"].as_str()),
-                v["overall_score"].as_f64().unwrap_or_default(),
+                v["overall_score"]
+                    .as_f64()
+                    .map(|n| format!("{n:.1} 分"))
+                    .unwrap_or_else(|| super::label(v["verdict"].as_str())),
                 super::label(v["mode"].as_str())
             )
         }
@@ -112,6 +115,13 @@ pub fn pick(prompt: &str) -> Outcome<Option<PathBuf>> {
 pub fn compare(a: &Path, b: &Path) -> Outcome<String> {
     let a = load(a)?;
     let b = load(b)?;
+    if a["engine"] == "guard-audit-1" || b["engine"] == "guard-audit-1" {
+        return Ok(format!(
+            "A {}\nB {}\n统计报告仅并列显示，正式检验请用 KBF 或 DFA 的对照检测。",
+            report::parse(&serde_json::to_vec(&a)?)?.summary,
+            report::parse(&serde_json::to_vec(&b)?)?.summary
+        ));
+    }
     let mut text = String::new();
     if a["mode"] != b["mode"] || a["seed"] != b["seed"] || a["engine"] != b["engine"] {
         text += "参数、题目或引擎不同，结果仅供参考。\n"

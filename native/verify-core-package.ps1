@@ -57,7 +57,7 @@ try {
     $model = & $exe --model-check $report | Out-String
     if ($LASTEXITCODE -or !$model.Contains('fixture-mini') -or $model.Contains('SENTINEL')) { throw 'Model report check failed' }
     $demo = & $exe --model-check demo | Out-String
-    if ($LASTEXITCODE -or !$demo.Contains('8/8')) { throw 'Offline model regression failed' }
+    if ($LASTEXITCODE -or !$demo.Contains('8/8') -or !$demo.Contains('3/3')) { throw 'Offline model regression failed' }
 } finally {
     if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
 }

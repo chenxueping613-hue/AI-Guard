@@ -1,4 +1,4 @@
-# AI Guard Core 0.4.0-alpha.19 for Windows x64
+# AI Guard Core 0.4.0-alpha.20 for Windows x64
 
 [中文指南](CORE.md)
 
@@ -6,7 +6,7 @@ Extract the ZIP and run `AI Guard - 管理员监测.cmd` for elevated monitoring
 
 ## ModelGuard checks
 
-Run `ai-guard-core.exe --model-check` as a standard user. The same Rust executable handles every check. Start with `--model-check demo` for eight offline regression scenarios. They do not measure a live model or create history.
+Run `ai-guard-core.exe --model-check` as a standard user. The same Rust executable handles every check. Start with `--model-check demo` for eight basic and three statistical offline scenarios. They do not measure a live model or create history.
 
 - Use 1 for the latest report, 8 for history and Markdown export (`md`) or comparison (`ab`). Use `--model-check compare A.json B.json` for a direct comparison.
 - Options 2–4 read selected Codex or Claude logs, a local JSONL file or folder, a trusted JSON report, or the latest record of an explicitly selected legacy DB via Windows SQLite. Sampling limits are 64 recent files, 16 MiB per file, 64 MiB total and 20,000 records. Lines over 1 MiB, remote drives and reparse points are skipped. Reports are limited to 2 MiB.
@@ -15,6 +15,16 @@ Run `ai-guard-core.exe --model-check` as a standard user. The same Rust executab
 - Use 6 for manual A/B questions, M for manual scoring with optional `@file` answers, or 9 for local discovery. Local Ollama and LM Studio catalogs require YES. P reads common Codex, Claude, Gemini and Continue settings for model and service hints. It displays origins without paths. Use manual entry for unsupported clients or complex configuration. Login files do not supply API keys.
 - Plans cover fixed knowledge, reasoning, trace and JSON constraints, an eight-case interval task using a restricted expression interpreter, retrieval in about 16 KB of text, structural SVG checks, number distributions, tokenizer deltas, log probabilities and stream timing. Generated scripts are never executed. Chunk spacing is only an estimate of token timing. Missing provider data limits comparisons. Scores cannot establish model identity, quantization or downgrades.
 - Reports in `%LOCALAPPDATA%\AI-Guard-ModelChecks` contain model IDs, settings, scores, statistics and numeric samples. API keys and complete replies are excluded. In the monitor type `model` for the latest report, `model on` to follow new local reports (up to four after ten idle seconds) and `model off` to stop.
+
+### Experimental statistical checks
+
+Use a standard account. Enter RUN only after reviewing costs. Each option has its own confirmation. Client tools may make additional calls. Transport failures and unexpected returned model names abort the run. Use trusted reference files only. Reference provenance cannot be verified automatically.
+
+- K (`--model-check kbf`) adapts [KBF](https://arxiv.org/abs/2605.29524) with 40 fixed year questions. Two phrasings filter stable answers. Independent recalibration provides a one-sided 99% Clopper–Pearson bound for the binomial test. Up to 120 enrollment calls and 40 audit calls.
+- S (`--model-check swap`) adapts [SWAP](https://arxiv.org/abs/2611.35912) to randomized logic and trace tasks. Compare medium, high or xhigh with low via chat, responses or codex. The uniform mixture e-process stops at 20, after 4 invalid pairs or at 24 pairs (48 calls). Inconclusive results do not establish downgrading.
+- F (`--model-check dfa`) adapts [DFA](https://arxiv.org/abs/2610.37086) with five binary probes plus outliers, 50 calls each per enrollment or audit. Conditional exact Pearson tests feed a Cauchy combination with inputs clipped to [0.0001, 0.99]. Require combined p ≤ 0.05 and at least one p ≤ 0.01. Optional two-model likelihood fit requires a separate candidate reference and assumes independent, constant routing. This estimate is not an observed traffic share.
+
+For K and F select 1 to enroll a trusted endpoint, then 2 on the endpoint under review. Keep model ID, protocol and streaming settings identical and leave effort blank. Reports retain numeric reference answers or counts. Changes to settings, version, caching or dependence between calls can affect results. Thresholds are per run. No method proves the identity of the deployed model.
 
 ## Check a project
 

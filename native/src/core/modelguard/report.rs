@@ -36,6 +36,9 @@ fn score(v: &Value) -> Option<f64> {
 pub fn parse(data: &[u8]) -> Outcome<Report> {
     let v: Value = serde_json::from_slice(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data))
         .map_err(|_| "报告不是有效的 UTF-8 JSON 或超过 2 MiB")?;
+    if v["engine"] == "guard-audit-1" {
+        return super::audits::summary(&v);
+    }
     let target = &v["target"];
     let t = &v["telemetry"];
     let requested = label(target["model"].as_str());

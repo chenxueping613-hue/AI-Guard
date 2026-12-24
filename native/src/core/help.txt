@@ -2,7 +2,10 @@ AI Guard Core · Windows 本地监测
   ai-guard-core.exe [监测选项]           持续观察，输入 quit 退出
   --version                             显示版本号
   --model-check                         打开模型纯净度检测菜单
-  --model-check demo                    完全离线运行 8 组模拟检查
+  --model-check kbf                     知识边界指纹 · 建立可信基线或对照
+  --model-check swap                    同目标高低推理档位配对检验
+  --model-check dfa                     回答分布检验与可选双模型混合拟合
+  --model-check demo                    完全离线运行 8 组基础与 3 组统计模拟检查
   --model-check run | ab                主动单目标检测或同题 A/B 检测，确认后发起
   --model-check history | latest        查看本机历史、导出摘要或读取最近报告
   --model-check compare A.json B.json   比较参考报告 A 与待测报告 B

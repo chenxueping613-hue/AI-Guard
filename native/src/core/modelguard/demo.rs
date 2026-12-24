@@ -72,6 +72,7 @@ pub fn run() -> Outcome<String> {
         result += &format!("\n  通过  {name}");
     }
     Ok(format!(
-        "{result}\n{passed}/8 通过 · 无网络调用，未保存模拟报告"
+        "{result}\n{passed}/8 通过 · 无网络调用，未保存模拟报告\n{}",
+        super::audits::demo()?
     ))
 }

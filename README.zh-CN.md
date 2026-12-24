@@ -2,7 +2,9 @@
 
 [English](README.md) · [隐私](PRIVACY.md) · [安全反馈](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## AI Guard Core 0.4.0-alpha.19 · 本地测试版
+## AI Guard Core 0.4.0-alpha.20 · 本地测试版
+
+模型检测菜单新增 K 知识边界指纹、S 推理档位对照和 F 回答分布检验。按 D 免费离线自检。统计检测为实验功能，真实请求需确认，单轮最多 250 次。
 
 双击 **AI Guard - 模型纯净度检测.cmd**，可做主动检测、双模型同题对比、离线日志分析和历史报告对比。检测已集成到 Rust 主程序，无需安装 Python 或原版 ModelGuard。按 D 运行离线自检，主动请求须确认，可能消耗额度。[使用说明](native/CORE.md#模型纯净度检测)
 

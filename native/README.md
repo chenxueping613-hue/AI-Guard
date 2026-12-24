@@ -1,4 +1,4 @@
-# AI Guard Core 0.4.0-alpha.19
+# AI Guard Core 0.4.0-alpha.20
 
 This local build integrates [model checks directly in Rust](CORE.en.md#modelguard-checks). The published alpha.17 downloads below predate this feature.
 
@@ -17,17 +17,17 @@ cargo test --release --locked --no-default-features
 cargo build --release --locked --no-default-features --bin ai-guard-core
 ```
 
-To produce the portable folder and SHA-256 manifest, run `.\build.ps1 -CoreOnly -OutputDir .\target\portable-alpha.19` with a new output directory. The default desktop target is separate from the Core binary.
+To produce the portable folder and SHA-256 manifest, run `.\build.ps1 -CoreOnly -OutputDir .\target\portable-alpha.20` with a new output directory. The default desktop target is separate from the Core binary.
 
 ## Verify a portable build
 
 Use PowerShell 7 on Windows. Run only with the ZIP you just built. Both the ZIP path and the extraction folder should be new.
 
 ~~~powershell
-Compress-Archive -LiteralPath .\target\portable-alpha.19 -DestinationPath .\target\portable-19.zip
-.\verify-core-package.ps1 -ZipPath .\target\portable-19.zip -ExtractTo .\target\smoke-19
+Compress-Archive -LiteralPath .\target\portable-alpha.20 -DestinationPath .\target\portable-20.zip
+.\verify-core-package.ps1 -ZipPath .\target\portable-20.zip -ExtractTo .\target\smoke-20
 ~~~
 
 The check compares all three launchers, guides and configuration files with this checkout, validates the EXE checksum and version, and runs the extracted executable. It extracts 30 local test files after sampling begins and checks for exactly one unattributed directory notification. No policy or folder auditing changes are required. The UAC launcher is compared as a file and is not executed.
 
-For a standalone model test, use a standard account and PowerShell 7.3 or newer. Run `.\verify-model-checks.ps1 -PackageDir .\target\portable-alpha.19 -ScratchParent .\target -Monitor` with a trusted build. This uses a local fixture server and synthetic logs. The optional `-Monitor` check generates one local test notification. The script leaves the `qa19` subdirectory for inspection and refuses to overwrite it.
+For a standalone model test, use a standard account and PowerShell 7.3 or newer. Run `.\verify-model-checks.ps1 -PackageDir .\target\portable-alpha.20 -ScratchParent .\target -Monitor` with a trusted build. This uses a local fixture server and synthetic logs. The optional `-Monitor` check generates one local test notification. Run `./verify-statistical.ps1 -PackageDir ./target/portable-alpha.20 -ScratchParent ./target` separately to test 998 loopback requests and three cancellations. This uses a fresh qa20 directory. The original script leaves the `qa19` subdirectory for inspection and refuses to overwrite it.

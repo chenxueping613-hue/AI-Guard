@@ -2,7 +2,9 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.19 · Local preview
+## AI Guard Core 0.4.0-alpha.20 · Local preview
+
+Experimental statistical checks are available from the model menu. K compares knowledge fingerprints, S compares reasoning effort, and F tests response distributions. Use D for a free offline demonstration.
 
 Run `ai-guard-core.exe --model-check` for [native model checks](native/CORE.en.md#modelguard-checks), same-prompt A/B runs, local log analysis and history. No Python or separate ModelGuard installation is needed. Try `--model-check demo` offline. Active requests require confirmation and can incur fees.
 
