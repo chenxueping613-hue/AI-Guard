@@ -2,19 +2,19 @@
 
 [English](README.md) · [隐私](PRIVACY.md) · [安全反馈](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## AI Guard Core 0.4.0-alpha.20 · 本地测试版
+## AI Guard Core 0.4.0-alpha.20 · Windows x64 预发布版
+
+**[下载 alpha.20 预发布版 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.20/AI-Guard-Core-0.4.0-alpha.20-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.20/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.20) · [使用指南](native/CORE.md)
+
+便携包内的程序未签名。解压前请对照 SHA256SUMS.txt 核对 ZIP 的哈希值。也可以[从源码构建](native/README.md)。
 
 模型检测菜单新增 K 知识边界指纹、S 推理档位对照和 F 回答分布检验。按 D 免费离线自检。统计检测为实验功能，真实请求需确认，单轮最多 250 次。
 
 双击 **AI Guard - 模型纯净度检测.cmd**，可做主动检测、双模型同题对比、离线日志分析和历史报告对比。检测已集成到 Rust 主程序，无需安装 Python 或原版 ModelGuard。按 D 运行离线自检，主动请求须确认，可能消耗额度。[使用说明](native/CORE.md#模型纯净度检测)
 
-## 已发布版本 0.4.0-alpha.17 · Windows x64
+## 本机行为监测
 
 **哪个 AI 进程批量创建了文件？** AI Guard Core 是本地运行的 Rust 监测工具，无需安装 Python。在支持的 Windows 系统上，以管理员身份启动后，Core 通过实时 ETW 事件识别新建文件的进程，即使没有开启文件系统审核也能收到批量新建提醒。
-
-**[下载 alpha.17 预发布版 ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/AI-Guard-Core-0.4.0-alpha.17-Windows-x64.zip)** · [SHA256 校验文件](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/SHA256SUMS.txt) · [发布说明](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.17) · [使用指南](native/CORE.md)
-
-便携包内的程序未签名。解压前请对照 SHA256SUMS.txt 核对 ZIP 的哈希值。也可以[从源码构建](native/README.md)。
 
 默认情况下，同一进程在 60 秒内新建或写入 **30 个不同路径**就会触发提醒，同一路径只算一次。每个工具的 TCP 接收量单独汇总，60 秒超过 **200 MB** 或当日超过 **500 MB** 时提醒。下图为受控进程创建 1,500 个测试文件和读取模拟凭证时的 Windows 通知。
 

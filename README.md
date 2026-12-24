@@ -2,19 +2,19 @@
 
 [中文指南](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
-## AI Guard Core 0.4.0-alpha.20 · Local preview
+## AI Guard Core 0.4.0-alpha.20 · Windows x64 prerelease
+
+**[Download the alpha.20 prerelease ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.20/AI-Guard-Core-0.4.0-alpha.20-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.20/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.20) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
+
+The portable ZIP is unsigned. Verify it against SHA256SUMS.txt before extracting. [Build from source](native/README.md).
 
 Experimental statistical checks are available from the model menu. K compares knowledge fingerprints, S compares reasoning effort, and F tests response distributions. Use D for a free offline demonstration.
 
 Run `ai-guard-core.exe --model-check` for [native model checks](native/CORE.en.md#modelguard-checks), same-prompt A/B runs, local log analysis and history. No Python or separate ModelGuard installation is needed. Try `--model-check demo` offline. Active requests require confirmation and can incur fees.
 
-## Published build 0.4.0-alpha.17 · Windows x64
+## Local activity monitoring
 
 **Which AI process just created all those files?** AI Guard Core is a local Rust monitor that runs without Python. On supported Windows systems, an elevated monitor uses real-time ETW events to identify the process creating files, even when file system auditing is off.
-
-**[Download the alpha.17 prerelease ZIP](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/AI-Guard-Core-0.4.0-alpha.17-Windows-x64.zip)** · [SHA256SUMS.txt](https://github.com/chenxueping613-hue/AI-Guard/releases/download/v0.4.0-alpha.17/SHA256SUMS.txt) · [Release notes](https://github.com/chenxueping613-hue/AI-Guard/releases/tag/v0.4.0-alpha.17) · [Core guide](native/CORE.en.md) · [中文](native/CORE.md)
-
-The portable ZIP is unsigned. Verify it against SHA256SUMS.txt before extracting. [Build from source](native/README.md).
 
 By default, an alert fires when one process creates or writes **30 distinct paths in 60 seconds**. Each path counts once. Separate alerts fire when a tool receives more than **200 MB in 60 seconds** or **500 MB in a day** over TCP. These Windows notifications show a controlled test process creating 1,500 files and reading a mock credential file.
 

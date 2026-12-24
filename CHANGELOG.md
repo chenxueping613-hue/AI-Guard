@@ -1,4 +1,6 @@
-# Core 0.4.0-alpha.20 · Local preview
+# Core 0.4.0-alpha.20 · Windows x64 prerelease
+
+[Release notes / 详细发布说明](docs/core-alpha.20.md)
 
 - Add opt-in Rust KBF, SWAP and DFA statistical checks with explicit request limits, local evidence, report export and three offline scenarios.
 - 新增知识边界指纹、推理档位对照、回答分布检验及可选双模型混合拟合。具体限制见 Core 指南。
